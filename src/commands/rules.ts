@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "../engine/config";
 import { indexRules, type RulesResult, syncRules } from "../engine/rules";
@@ -68,7 +68,8 @@ function reindex(repoRoot: string, result: RulesResult): string | null {
   const index = join(repoRoot, result.dir, "index.md");
   const content = (): string | null => {
     try {
-      return readFileSync(index, "utf8");
+      // Only a regular file: a FIFO nobody writes to would block this read, and the run, for good.
+      return lstatSync(index).isFile() ? readFileSync(index, "utf8") : null;
     } catch {
       return null;
     }

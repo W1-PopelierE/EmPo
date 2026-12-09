@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { autoRules, rulesCommand } from "../../src/commands/rules";
@@ -228,6 +228,21 @@ describe("the export as another command runs it", () => {
       expect(out).toBe("");
       expect(err).toContain(`rules      ${RULES_DIR}: 3 rule files, 4 written, 0 removed`);
       expect(err).not.toContain("WARNING");
+    },
+  );
+
+  // A FIFO with no writer blocks a read for good, and the export is synchronous: so would the run.
+  test.skipIf(spawnSync("mkfifo", ["--version"]).error !== undefined)(
+    "does not read an index.md that is not a regular file",
+    () => {
+      const repo = pricingRepo(temps);
+      mkdirSync(join(repo, RULES_DIR), { recursive: true });
+      expect(spawnSync("mkfifo", [join(repo, RULES_DIR, "index.md")]).status).toBe(0);
+
+      const { out, err } = capture(() => autoRules(repo, loadConfig(repo).config));
+
+      expect(out).toBe("");
+      expect(err).toContain(`rules      ${RULES_DIR}: 3 rule files, 3 written, 0 removed`);
     },
   );
 

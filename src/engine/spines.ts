@@ -143,18 +143,30 @@ export interface SpineReport {
  * answers would have verify fail on a glob the rule still carries.
  *
  * Asked of the disk as a literal first: `(Admin)` and `[id]` are glob syntax and are also ordinary
- * folder names, and a path that exists is a path, whatever it could be read as. For the same
- * reason only a wildcard or a brace makes a path that is not there a glob, and a glob has to match
- * something. A path that leaves the repository names nothing in it.
+ * folder names, and a path that exists is a path, whatever it could be read as. A path that is not
+ * there is a glob when it carries a wildcard, a brace or a character class, and a glob has to match
+ * something. Its leading folders are asked of the disk as literals too, so `app/(Admin)/**` is
+ * matched inside the folder `(Admin)` and not inside a group the matcher would read there. A path
+ * that leaves the repository names nothing in it.
  */
 export function namesSomething(repoRoot: string, path: string): boolean {
   if (isAbsolute(path) || path.split("/").includes("..")) return false;
   if (existsSync(join(repoRoot, path))) return true;
-  if (!/[*?{]/.test(path)) return false;
+  if (!/[*?{[]/.test(path)) return false;
+  const parts = path.split("/");
+  let cwd = repoRoot;
+  let literal = 0;
+  while (literal < parts.length - 1 && existsSync(join(cwd, parts[literal] as string))) {
+    cwd = join(cwd, parts[literal++] as string);
+  }
   // ponytail: lists every match to learn there is one; tinyglobby has no early exit.
   return (
-    globSync(path, { cwd: repoRoot, dot: true, onlyFiles: false, expandDirectories: false })
-      .length > 0
+    globSync(parts.slice(literal).join("/"), {
+      cwd,
+      dot: true,
+      onlyFiles: false,
+      expandDirectories: false,
+    }).length > 0
   );
 }
 

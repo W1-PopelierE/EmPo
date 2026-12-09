@@ -301,6 +301,27 @@ describe("verifySpine", () => {
     expect(report.scope).toEqual(["app/Ghost", "app/**/*.ghost"]);
     expect(report).toMatchObject({ verified: 0, soft: 2, hard: 0 });
   });
+
+  test("matches a `scope` glob inside a folder whose name is glob syntax, and reads a class", () => {
+    write("app/(Admin)/page.tsx", "");
+    write("app/file1.ts", "");
+
+    const report = verifySpine(
+      repo,
+      loaded({
+        name: "money",
+        scope: [
+          "app/(Admin)/**/*.tsx",
+          "app/(Ghost)/**/*.tsx",
+          "app/file[12].ts",
+          "app/file[34].ts",
+        ],
+      }),
+    );
+
+    expect(report.scope).toEqual(["app/(Ghost)/**/*.tsx", "app/file[34].ts"]);
+    expect(report).toMatchObject({ verified: 0, soft: 2, hard: 0 });
+  });
 });
 
 describe("drifted", () => {
