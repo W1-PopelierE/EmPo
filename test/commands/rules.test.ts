@@ -142,7 +142,7 @@ describe("empo rules", () => {
     expect(out).toContain("OK  3 rule files, 3 written, 0 removed, 2 left out");
   });
 
-  test("says it is not configured and ends normally when `conventions` is a file and `rules` is absent", () => {
+  test("says it is not configured and ends normally when `rules` is absent", () => {
     const repo = pricingRepo(temps, {});
 
     const { out, err } = capture(() => rulesCommand(repo));

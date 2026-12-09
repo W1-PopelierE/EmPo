@@ -1337,7 +1337,7 @@ copy of a spine made by hand in that directory is behind the first time a review
 the spine. So the copy is generated: `.empo/` stays the only source and a rule file is a rendering
 of it. Flag: `--repo <path>`.
 
-**It is off unless configured.** With no rules directory in effect it prints
+**It is off unless configured.** With no `rules` in the config it prints
 `rules      not configured, nothing written`, names the key to set, and exits 0.
 
 ### What it writes

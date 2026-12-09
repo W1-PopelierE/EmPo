@@ -405,18 +405,26 @@ describe("what the export owns", () => {
 });
 
 describe("where the rules go", () => {
-  test("is `rules`, else a `conventions` that is a directory, else nowhere", () => {
+  test("is `rules` and nothing else: a `conventions` directory does not turn the export on", () => {
     const config = (extra: Record<string, unknown>) => loadConfig(bareRepo(temps, extra)).config;
 
     expect(rulesDir(config({ rules: "docs/rules", conventions: RULES_DIR }))).toBe("docs/rules");
-    expect(rulesDir(config({ conventions: RULES_DIR }))).toBe(RULES_DIR);
-    expect(rulesDir(config({ conventions: "docs/conventions.md" }))).toBeNull();
-    // The default `conventions` is a file, so a config that says nothing has the export off.
+    expect(rulesDir(config({ conventions: RULES_DIR }))).toBeNull();
     expect(rulesDir(config({}))).toBeNull();
   });
 
-  test("writes into the `conventions` directory when no `rules` is set, and links the trap rules there", () => {
-    const repo = pricingRepo(temps, { conventions: "docs/ai" });
+  test("leaves a hand-written chain rule alone where only `conventions` names the directory", () => {
+    // What a repository looks like after it moved its register among its Boost rules and before
+    // anybody asked for the export: the next verify must not write there, and must not delete.
+    const repo = pricingRepo(temps, { conventions: RULES_DIR });
+    write(repo, join(RULES_DIR, "chain-of-custody.md"), "written by hand\n");
+
+    expect(sync(repo)).toBeNull();
+    expect(readdirSync(join(repo, RULES_DIR))).toEqual(["chain-of-custody.md"]);
+  });
+
+  test("writes where `rules` says, and links the trap rules there", () => {
+    const repo = pricingRepo(temps, { rules: "docs/ai" });
 
     const result = synced(repo);
 
@@ -430,7 +438,7 @@ describe("where the rules go", () => {
     expect(existsSync(join(repo, RULES_DIR))).toBe(false);
   });
 
-  test("writes nothing and returns null when `conventions` is a file and `rules` is absent", () => {
+  test("writes nothing and returns null when `rules` is absent", () => {
     const repo = pricingRepo(temps, {});
     writeFlows(repo, { kiosk: { label: "Kiosk", paths: ["resources/views/kiosk"] } });
 

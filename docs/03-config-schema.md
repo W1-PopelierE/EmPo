@@ -281,16 +281,17 @@ The directory `empo rules` writes the spines and flows to as Laravel Boost proje
 it, regenerated and never edited, so the copy every coding agent reads cannot fall behind the spine
 it was made from.
 
-The export is opt-in, with one fallback. Where `rules` is absent and `conventions` is a directory,
-which is any path not ending in `.md`, that directory is used: a team that keeps its register among
-its Boost rules has already said where its rules live. So a repository that set `conventions` to a
-directory has the export on without adding a key, and `rules` can point it at another directory but
-has no value that turns it off. Where `rules` is absent and `conventions` is one file, which is the
-default, the export is off. `empo verify` and `empo review` then write nothing and say nothing about
-it, and the repository needs no Laravel, no PHP and no Boost. Only `empo rules` typed by hand
-mentions it, to say it is not configured, and it exits 0.
+The export is opt-in, and this key is the only thing that turns it on. Where it is absent,
+`empo verify` and `empo review` write nothing and say nothing about it, and the repository needs no
+Laravel, no PHP and no Boost. Only `empo rules` typed by hand mentions it, to say it is not
+configured, and it exits 0.
 
-`empo init` never writes this key. Where no rules directory is in effect and the repository has an
+A `conventions` that is a directory does not stand in for it, though the two usually name the same
+place. The export deletes every `chain-*.md` and `journey-*.md` it did not generate, and a repository
+that moved its register among its Boost rules did not ask for that. So a team that wants both writes
+both keys.
+
+`empo init` never writes this key. Where `rules` is absent and the repository has an
 `.ai/rules` directory, or a `composer.json` that names `laravel/boost`, it prints the line to add by
 hand and leaves the config as it is.
 

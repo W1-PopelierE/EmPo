@@ -298,8 +298,8 @@ export const configSchema = z.strictObject({
   conventions: z.string().default(".empo/conventions.md"),
   /**
    * The directory `empo rules` writes the spines and flows to as Laravel Boost project rules, such
-   * as `.ai/rules`. Absent, a `conventions` that is a directory stands in for it, and where that is
-   * a file too the export is off: nothing is written and no command mentions it.
+   * as `.ai/rules`. Absent, the export is off: nothing is written and no command mentions it. A
+   * `conventions` that is a directory does not turn it on.
    */
   rules: repoPath.optional(),
   adapters: adaptersSchema.optional(),

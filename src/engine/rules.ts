@@ -30,20 +30,20 @@ import { loadSpines } from "./spines";
  * Nothing here writes prose of its own beyond the fixed sentences of the format. Every statement in
  * a rule is copied out of the JSON; what is derived is the counts, the slugs and the `paths`.
  *
- * Opt-in: with no `rules` configured and `conventions` a single file there is no directory to write
- * to, and `syncRules` returns null having touched nothing.
+ * Opt-in: with no `rules` configured there is no directory to write to, and `syncRules` returns
+ * null having touched nothing.
  */
 
 /** The only files the export writes or deletes. Everything else in the directory is somebody's. */
 const OWNED = /^(?:chain|journey)-.*\.md$/;
 
 /**
- * `rules` when it is set, else the `conventions` directory, by the same rule host/claude.ts reads
- * `conventions` with: a path ending in `.md` is one register file and anything else is a directory.
+ * `rules`, and nothing else. A `conventions` that is a directory does not stand in for it, though
+ * it is usually the same directory: a repository that moved its register there did not ask for
+ * files to be written beside it, or for a hand-written `chain-*.md` to be deleted.
  */
 export function rulesDir(config: EmpoConfig): string | null {
-  if (config.rules !== undefined) return config.rules;
-  return config.conventions.endsWith(".md") ? null : config.conventions;
+  return config.rules ?? null;
 }
 
 /** One citation left out of the rules because its file or its anchor is not in this checkout. */
