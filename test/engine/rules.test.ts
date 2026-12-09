@@ -137,8 +137,9 @@ describe("the format", () => {
     synced(repo);
 
     // A blank line between two hops and between two invariants, none between the trap folders.
-    // The paths are `guarded` and every hop's file: the literal directory became `<dir>/**`, the
-    // glob stands as written, and `*` sorts before a letter in code-unit order.
+    // The paths are `guarded` and every hop's file: the literal directory became `<dir>/**` and
+    // covers the hop file under it, which is therefore not listed again; the glob stands as
+    // written, and `*` sorts before a letter in code-unit order.
     expect(rule(repo, MAIN_RULE)).toBe(
       [
         "---",
@@ -146,7 +147,6 @@ describe("the format", () => {
         '  - "app/Http/Controllers/**/*.php"',
         '  - "app/Http/Controllers/CashRegister/SaleController.php"',
         '  - "app/Libraries/Price/**"',
-        '  - "app/Libraries/Price/PriceCalculator.php"',
         "---",
         "",
         "# The pricing chain",
@@ -266,6 +266,8 @@ describe("a citation that does not resolve", () => {
     // Hop 2 and the first invariant: text that is nowhere in the file they cite.
     funnel.anchor = "return round($subtotal * 1.21);";
     cents.citation.anchor = "assertEquals(12.10, $total)";
+    // Nothing guarded covers the calculator, so only its hop can put it in `paths`.
+    spine.guarded = ["app/Http/Controllers/**/*.php"];
     writeSpine(repo, spine);
 
     const result = synced(repo);
@@ -304,11 +306,7 @@ describe("the paths of a chain's main rule", () => {
 
     const result = synced(repo);
 
-    expect(frontMatterPaths(rule(repo, MAIN_RULE))).toEqual([
-      SALE_FILE,
-      "app/Libraries/Price/**",
-      CALCULATOR_FILE,
-    ]);
+    expect(frontMatterPaths(rule(repo, MAIN_RULE))).toEqual([SALE_FILE, "app/Libraries/Price/**"]);
     expect(result.missing).toEqual([
       { spine: "pricing", path: "app/Http/Controllers/Ghost/GhostController.php" },
       { spine: "pricing", path: "app/Ghosts/**/*.php" },
@@ -333,7 +331,57 @@ describe("the paths of a chain's main rule", () => {
       "app/Http/Controllers/**/*.php",
       SALE_FILE,
       "app/Libraries/Price/**",
-      CALCULATOR_FILE,
+    ]);
+  });
+
+  test("take `scope` in beside `guarded`, and drop what a `<dir>/**` already covers", () => {
+    const repo = pricingRepo(temps);
+    const spine = pricingSpine(repo);
+    spine.guarded = [CALCULATOR_FILE];
+    spine.scope = ["app/Libraries/Price", "app/Http/Controllers", "app/Http/Controllers/**/*.php"];
+    writeSpine(repo, spine);
+
+    const result = synced(repo);
+
+    // The calculator, the sale controller's hop and the narrower glob are each under a tree.
+    expect(frontMatterPaths(rule(repo, MAIN_RULE))).toEqual([
+      "app/Http/Controllers/**",
+      "app/Libraries/Price/**",
+    ]);
+    expect(result.missing).toEqual([]);
+  });
+
+  test("are the same for an empty `scope` as for none", () => {
+    const repo = pricingRepo(temps);
+    synced(repo);
+    const before = rule(repo, MAIN_RULE);
+    const spine = pricingSpine(repo);
+    spine.scope = [];
+    writeSpine(repo, spine);
+
+    expect(synced(repo).written).toEqual([]);
+    expect(rule(repo, MAIN_RULE)).toBe(before);
+  });
+
+  test("leave a `scope` path that is not on disk out, and report it missing", () => {
+    const repo = pricingRepo(temps);
+    const spine = pricingSpine(repo);
+    spine.scope = ["app/Libraries/Ghost"];
+    writeSpine(repo, spine);
+
+    const result = synced(repo);
+
+    spine.scope = ["app/Libraries/Ghost", "../outside", "app/Libraries/Pri"];
+    writeSpine(repo, spine);
+    const edges = synced(repo);
+
+    expect(frontMatterPaths(rule(repo, MAIN_RULE)).join("\n")).not.toMatch(/Ghost|outside/);
+    expect(result.missing).toEqual([{ spine: "pricing", path: "app/Libraries/Ghost" }]);
+    // A path out of the repository names nothing in it, and `Pri` is not a prefix of `Price`.
+    expect(edges.missing.map((entry) => entry.path)).toEqual([
+      "app/Libraries/Ghost",
+      "../outside",
+      "app/Libraries/Pri",
     ]);
   });
 });

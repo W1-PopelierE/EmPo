@@ -11,7 +11,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, extname, isAbsolute, join, posix, relative, resolve } from "node:path";
-import picomatch from "picomatch";
 import { configError } from "../errors";
 import { type EmpoConfig, normalizeRepoPath } from "../schema/config.schema";
 import type { SpineFile } from "../schema/spine.schema";
@@ -20,7 +19,7 @@ import { type Citation, checkCitation } from "./citations";
 import { loadFlows } from "./flows";
 import { run } from "./git";
 import { compareStrings } from "./order";
-import { loadSpines } from "./spines";
+import { loadSpines, namesSomething } from "./spines";
 
 /**
  * The rules export (docs/06-cli.md `empo rules`): the spines and flows, written out as Laravel Boost
@@ -102,6 +101,14 @@ function sortedUnique(values: string[]): string[] {
   return [...new Set(values)].sort(compareStrings);
 }
 
+/** Without what a `<dir>/**` of the same list already covers: the file or the narrower glob under it. */
+function uncovered(paths: string[]): string[] {
+  const trees = paths.filter((path) => path.endsWith("/**")).map((path) => path.slice(0, -2));
+  return paths.filter(
+    (path) => !trees.some((tree) => path.startsWith(tree) && path !== `${tree}**`),
+  );
+}
+
 /**
  * Whether a filename is already spoken for, compared without case: on a filesystem that folds it,
  * `journey-Checkout.md` and `journey-checkout.md` are one file, and the second write would replace
@@ -177,23 +184,20 @@ function renderChain(repoRoot: string, dir: string, spine: SpineFile, out: Rende
   }
 
   // One fixed rule, and no reading back of the paths a previous run or a human left in the file:
-  // `guarded` and every hop's file, as the spine has them. A wider glob belongs in `guarded`.
+  // `scope`, `guarded` and every hop's file, as the spine has them. A wider glob belongs in
+  // `scope`, which widens who reads the rule and leaves what `empo check` gates alone.
   const paths: string[] = [];
-  for (const path of [...spine.guarded, ...spine.hops.map((hop) => hop.file)]) {
-    // Asked of the disk first, as a literal: `(Admin)` and `[id]` are glob syntax and are also
-    // ordinary folder names, and a path that exists is a path, whatever it could be read as. For
-    // the same reason only a wildcard or a brace makes a path that is not there a glob.
-    const glob = picomatch.scan(path);
-    if (existsSync(join(repoRoot, path))) {
+  for (const declared of [...spine.scope, ...spine.guarded, ...spine.hops.map((hop) => hop.file)]) {
+    // Flattened first, so `app/Claim/` and `./app/Claim` are the one path `app/Claim`.
+    const path = normalizeRepoPath(declared);
+    if (namesSomething(repoRoot, path)) {
       paths.push(isDirectory(join(repoRoot, path)) ? `${path}/**` : path);
-    } else if (/[*?{]/.test(path) && existsSync(join(repoRoot, glob.base))) {
-      paths.push(path);
-    } else if (!out.missing.some((entry) => entry.spine === name && entry.path === path)) {
-      out.missing.push({ spine: name, path });
+    } else if (!out.missing.some((entry) => entry.spine === name && entry.path === declared)) {
+      out.missing.push({ spine: name, path: declared });
     }
   }
 
-  let body = `${frontMatter(sortedUnique(paths))}\n# The ${name} chain\n\n`;
+  let body = `${frontMatter(uncovered(sortedUnique(paths)))}\n# The ${name} chain\n\n`;
   if (spine.principle !== undefined) body += `${spine.principle}\n\n`;
   body +=
     "A change to one of these files can move what the chain carries several hops away. One that breaks an invariant below is a defect, even when the line that enforces it is not in the diff.\n\n## Hops\n";

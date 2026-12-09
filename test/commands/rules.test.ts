@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -141,6 +142,35 @@ describe("empo rules", () => {
     expect(out).toContain("  missing  pricing\tapp/Http/Controllers/Ghost/GhostController.php");
     expect(out).toContain("OK  3 rule files, 3 written, 0 removed, 2 left out");
   });
+
+  test("writes nothing and says `0 written` when nothing changed since the last run", () => {
+    const repo = pricingRepo(temps);
+    capture(() => rulesCommand(repo));
+    const before = backdate(repo);
+
+    const { out } = capture(() => rulesCommand(repo));
+
+    expect(out).toContain("OK  3 rule files, 0 written, 0 removed");
+    expect(out).not.toContain("  wrote    ");
+    expect(mtimes(repo)).toEqual(before);
+  });
+
+  // Needs a php to run the stand-in artisan, as the real index needs one.
+  test.skipIf(spawnSync("php", ["-v"]).status !== 0)(
+    "counts index.md as written when the index command changed it, and only then",
+    () => {
+      const repo = pricingRepo(temps);
+      // What `boost:index-rules` does, as far as the count can tell: rewrite index.md.
+      write(repo, "artisan", `<?php file_put_contents('${RULES_DIR}/index.md', "# Index\n");\n`);
+
+      const first = capture(() => rulesCommand(repo));
+      const second = capture(() => rulesCommand(repo));
+
+      expect(first.out).toContain("  wrote    index.md");
+      expect(first.out).toContain("OK  3 rule files, 4 written, 0 removed");
+      expect(second.out).toContain("OK  3 rule files, 0 written, 0 removed");
+    },
+  );
 
   test("says it is not configured and ends normally when `rules` is absent", () => {
     const repo = pricingRepo(temps, {});
@@ -287,6 +317,33 @@ describe("empo verify", () => {
     expect(out).toContain("DRIFT  0 soft, 1 hard");
     expect(err).toContain("3 rule files, 3 written, 0 removed, 1 left out");
     expect(rule(repo, MAIN_RULE)).toContain("\n3 traps, each in the rule for the folder it is in");
+  });
+
+  test("reports a `scope` entry nothing on disk matches as SOFT, and passes one that matches", () => {
+    const repo = pricingRepo(temps);
+    const spine = pricingSpine(repo);
+    spine.scope = [
+      "app/Http/Controllers/CashRegister/",
+      "app/Http/Controllers/*/Sale*.php",
+      "app/Libraries/Ghost",
+      "app/Libraries/Price/*.ghost",
+    ];
+    writeSpine(repo, spine);
+
+    const { out, err, error } = expectEmpoError(1, () => verifyCommand(repo));
+
+    expect(out).toContain("  SOFT   scope  app/Libraries/Ghost\n");
+    expect(out).toContain("  SOFT   scope  app/Libraries/Price/*.ghost\n");
+    expect(out).not.toContain("scope  app/Http");
+    expect(out).not.toContain("Sale*.php");
+    expect(out).toContain("DRIFT  2 soft, 0 hard");
+    expect(out).not.toContain("HARD");
+    expect(error.message).toBe("2 scope paths in 1 spine drifted");
+    expect(error.details.join("\n")).not.toContain("line numbers slipped");
+    // The export rides along and leaves out, as `missing`, exactly the two verify reported.
+    expect(err).toContain("3 rule files, 3 written, 0 removed, 2 left out");
+    expect(rule(repo, MAIN_RULE)).not.toMatch(/Ghost|ghost/);
+    expect(rule(repo, MAIN_RULE)).toContain('  - "app/Http/Controllers/CashRegister/**"\n');
   });
 
   test("is not failed by a rules directory outside the repository, only warned", () => {

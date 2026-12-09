@@ -121,6 +121,7 @@ export interface Spine {
     note?: string;
   }[];
   guarded: string[];
+  scope?: string[];
   assertionTerms: string[];
   invariants: {
     id: number;

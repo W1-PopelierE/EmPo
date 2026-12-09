@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { basename, join, relative, sep } from "node:path";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { globSync } from "tinyglobby";
 import { configError, readJson } from "../errors";
-import type { EmpoConfig } from "../schema/config.schema";
+import { type EmpoConfig, normalizeRepoPath } from "../schema/config.schema";
 import { parseSpineFile, type SpineFile } from "../schema/spine.schema";
 import { type Citation, type CitationCheck, checkCitation } from "./citations";
 import { compareStrings } from "./order";
@@ -129,9 +130,37 @@ export interface SpineReport {
   /** Repo-relative path of the spine file. */
   path: string;
   citations: CitationDrift[];
+  /** `scope` entries nothing on disk matches. Each is one soft drift, counted in `soft`. */
+  scope: string[];
   verified: number;
   soft: number;
   hard: number;
+}
+
+/**
+ * Whether a path or glob a spine wrote by hand names anything in this checkout. One answer for the
+ * rules export, which leaves out what is not there, and for `empo verify`, which reports it: two
+ * answers would have verify fail on a glob the rule still carries.
+ *
+ * Asked of the disk as a literal first: `(Admin)` and `[id]` are glob syntax and are also ordinary
+ * folder names, and a path that exists is a path, whatever it could be read as. For the same
+ * reason only a wildcard or a brace makes a path that is not there a glob, and a glob has to match
+ * something. A path that leaves the repository names nothing in it.
+ */
+export function namesSomething(repoRoot: string, path: string): boolean {
+  if (isAbsolute(path) || path.split("/").includes("..")) return false;
+  if (existsSync(join(repoRoot, path))) return true;
+  if (!/[*?{]/.test(path)) return false;
+  // ponytail: lists every match to learn there is one; tinyglobby has no early exit.
+  return (
+    globSync(path, { cwd: repoRoot, dot: true, onlyFiles: false, expandDirectories: false })
+      .length > 0
+  );
+}
+
+/** The `scope` entries that name nothing in this checkout. */
+function unmatchedScope(repoRoot: string, spine: SpineFile): string[] {
+  return spine.scope.filter((path) => !namesSomething(repoRoot, normalizeRepoPath(path)));
 }
 
 export function verifySpine(repoRoot: string, loaded: LoadedSpine): SpineReport {
@@ -140,12 +169,16 @@ export function verifySpine(repoRoot: string, loaded: LoadedSpine): SpineReport 
     return { ...entry, check, level: levelOf(check) };
   });
 
+  // Soft, never hard: a path that is gone takes a glob out of one rule and no claim with it.
+  const scope = unmatchedScope(repoRoot, loaded.spine);
+
   return {
     name: loaded.spine.name,
     path: loaded.path,
     citations,
+    scope,
     verified: citations.filter((entry) => entry.level === "verified").length,
-    soft: citations.filter((entry) => entry.level === "soft").length,
+    soft: citations.filter((entry) => entry.level === "soft").length + scope.length,
     hard: citations.filter((entry) => entry.level === "hard").length,
   };
 }

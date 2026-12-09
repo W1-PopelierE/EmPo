@@ -152,7 +152,8 @@ You draft the map: `principle`, `hops` in chain order with `n` strictly ascendin
 ways, as a glob if it holds any of `*?[]{}!`, as an exact file path, or as a directory whose whole
 subtree is guarded, and all three forms match dotfiles. Guard the files the value passes through. A
 gate that fires on changes which cannot move a number is a gate the team learns to route around, and
-a routed-around gate protects nothing.
+a routed-around gate protects nothing. A whole module the agent should read the chain for goes in
+`scope`, which only widens when the rule is read and never gates.
 
 **Take `assertionTerms` from tests that exist.** A spine whose `guarded` is non-empty must declare
 at least one term, and the schema refuses the pair rather than shipping a gate no change could ever

@@ -469,6 +469,7 @@ function spineDocument(spine: SpineFile): unknown {
       note: hop.note,
     })),
     guarded: spine.guarded,
+    scope: spine.scope.length === 0 ? undefined : spine.scope,
     assertionTerms: spine.assertionTerms,
     assertionPaths: spine.assertionPaths,
     invariants: spine.invariants.map((invariant) => ({

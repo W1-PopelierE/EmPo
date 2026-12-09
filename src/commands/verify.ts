@@ -25,6 +25,7 @@ export function verifyCommand(repoRoot: string, options: VerifyOptions = {}): vo
 
   const soft = total(reports, "soft");
   const hard = total(reports, "hard");
+  const scope = reports.reduce((count, report) => count + report.scope.length, 0);
 
   if (options.json === true) {
     console.log(JSON.stringify({ spines: reports, soft, hard }, null, 2));
@@ -38,15 +39,26 @@ export function verifyCommand(repoRoot: string, options: VerifyOptions = {}): vo
 
   if (soft + hard === 0) return;
 
-  throw gateFailure(
-    `${plural(soft + hard, "citation")} in ${plural(reports.filter(hasDrift).length, "spine")} drifted`,
-    [
-      hard > 0
-        ? `${plural(hard, "anchor")} resolved nowhere: the file:line is now fiction, and every claim resting on it is suspect until a human looks.`
-        : "Every anchor was found; only line numbers slipped.",
-      "Fix the spine, or fix the code the spine describes, then rerun empo verify.",
-    ],
-  );
+  const citations = soft + hard - scope;
+  const what = [
+    ...(citations > 0 || scope === 0 ? [plural(citations, "citation")] : []),
+    ...(scope > 0 ? [plural(scope, "scope path")] : []),
+  ].join(" and ");
+  throw gateFailure(`${what} in ${plural(reports.filter(hasDrift).length, "spine")} drifted`, [
+    ...(hard > 0
+      ? [
+          `${plural(hard, "anchor")} resolved nowhere: the file:line is now fiction, and every claim resting on it is suspect until a human looks.`,
+        ]
+      : citations > 0
+        ? ["Every anchor was found; only line numbers slipped."]
+        : []),
+    ...(scope > 0
+      ? [
+          `${plural(scope, "scope path")} named nothing on disk, and the rules leave out what is not there.`,
+        ]
+      : []),
+    "Fix the spine, or fix the code the spine describes, then rerun empo verify.",
+  ]);
 }
 
 function print(dir: string, reports: SpineReport[], soft: number, hard: number): void {
@@ -73,6 +85,10 @@ function print(dir: string, reports: SpineReport[], soft: number, hard: number):
       );
     }
     for (const entry of report.citations) printCitation(entry);
+    for (const path of report.scope) {
+      console.log(`  SOFT   scope  ${path}`);
+      console.log("         nothing on disk matches it: fix the path, or take it out of scope");
+    }
     console.log("");
   }
 

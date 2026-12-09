@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { loadConfig } from "../engine/config";
 import { indexRules, type RulesResult, syncRules } from "../engine/rules";
 import type { EmpoConfig } from "../schema/config.schema";
@@ -21,6 +23,8 @@ export function rulesCommand(repoRoot: string): void {
     return;
   }
 
+  const warning = result.note === null ? reindex(repoRoot, result) : null;
+
   console.log(`rules      ${result.dir}`);
   for (const name of result.written) console.log(`  wrote    ${name}`);
   for (const name of result.removed) console.log(`  removed  ${name}`);
@@ -30,7 +34,6 @@ export function rulesCommand(repoRoot: string): void {
     return;
   }
 
-  const warning = indexRules(repoRoot);
   console.log("");
   if (warning !== null) console.log(`WARNING  ${warning}`);
   console.log(`OK  ${summary(result)}`);
@@ -49,12 +52,31 @@ export function autoRules(repoRoot: string, config?: EmpoConfig): void {
     // Loaded in here where the caller has none, so a config that does not load is a warning too.
     const result = syncRules(repoRoot, config ?? loadConfig(repoRoot).config);
     if (result === null || result.written.length + result.removed.length === 0) return;
+    const warning = reindex(repoRoot, result);
     console.error(`rules      ${result.dir}: ${summary(result)}. empo rules prints the detail.`);
-    const warning = indexRules(repoRoot);
     if (warning !== null) console.error(`WARNING  ${warning}`);
   } catch (error) {
     console.error(`WARNING  the rules export failed: ${(error as Error).message}`);
   }
+}
+
+/**
+ * Rebuild the index and count it as written when its content really changed: Boost rewrites
+ * `index.md`, not this export, and a summary of `0 written` beside a changed index was a miscount.
+ */
+function reindex(repoRoot: string, result: RulesResult): string | null {
+  const index = join(repoRoot, result.dir, "index.md");
+  const content = (): string | null => {
+    try {
+      return readFileSync(index, "utf8");
+    } catch {
+      return null;
+    }
+  };
+  const before = content();
+  const warning = indexRules(repoRoot);
+  if (content() !== before) result.written.push("index.md");
+  return warning;
 }
 
 function summary(result: RulesResult): string {

@@ -85,6 +85,10 @@ invented, for a fictional domain, and labeled as such: see
     "apps/api/app/Observers"
   ],
 
+  "scope": [                         // wider: when an agent reads this chain's rule. never gates
+    "apps/api/app/Http/Controllers"
+  ],
+
   "assertionTerms": ["assertSame", "->assertMoney(", "cents"],   // what counts as a value assertion here
 
   "assertionPaths": [                // and where. omit it and any test file in the diff counts
@@ -143,6 +147,14 @@ invented, for a fictional domain, and labeled as such: see
 - **guarded**: repo-relative patterns that `empo check` watches. A change touching these with no
   added test line using `assertionTerms` fails the gate. "What `empo check` matches" below states
   exactly which entries match which files.
+- **scope**: repo-relative paths and globs, optional and empty by default. They widen the `paths`
+  of the exported chain rule and nothing else. `guarded` is the commit gate, so it stays narrow: the
+  files a value passes through. `scope` decides when a coding agent reads the chain's explanation,
+  so it can be wide: someone editing a sibling file in the same module should see the chain and its
+  invariants even though the gate does not watch that file. `empo check`, the pre-edit hook, the
+  review brief and `assertionPaths` ignore it, so a file that is only in `scope` is never gated.
+  The rule's `paths` are `scope`, `guarded` and the `file` of every hop together, as
+  [06-cli](06-cli.md) describes.
 - **assertionTerms**: what counts as a real value assertion *for this spine*, narrower than the
   pack's language-wide default. A money spine wants amounts in cents; asserting a 200 does not
   count. A spine whose `guarded` is non-empty must declare at least one term: a gate no change can
@@ -184,9 +196,13 @@ near) that line. `empo verify` resolves each anchor against current source, thre
   hard drift, and the note says which. The `file:line` is now fiction and every claim resting on it
   is suspect until a human looks.
 
+`empo verify` also checks every `scope` entry: a path must exist and a glob must match at least one
+file, by the same test the rules export uses to leave a path out. One that does not is soft drift, printed as `SOFT   scope  <path>` under its spine with the
+note that nothing on disk matches it. It is never hard drift, because `scope` carries no citation.
+
 **Both soft and hard drift exit 1.** A coordinate that is quietly five lines wrong misleads every
 reader who trusts it just as surely as one that points nowhere; what differs is the repair, which is
-why the two are printed apart and only the soft ones carry a line to set. The acceptance criterion is
+why the two are printed apart and only a slipped citation carries a line to set. The acceptance criterion is
 the same for both: `empo verify` detects a deliberately moved anchor as drift and exits non-zero.
 
 The resolver is `src/engine/citations.ts`, the same one the review gate runs over a finding

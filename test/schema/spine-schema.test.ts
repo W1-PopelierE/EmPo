@@ -48,6 +48,7 @@ describe("parseSpineFile", () => {
       name: "money",
       hops: [],
       guarded: [],
+      scope: [],
       assertionTerms: [],
       assertionPaths: [],
       invariants: [],
@@ -105,6 +106,7 @@ describe("parseSpineFile", () => {
 
     expect(parseSpineFile(full, SOURCE)).toEqual({
       ...full,
+      scope: [],
       invariants: [full.invariants[0], { ...full.invariants[1], assertableAtWriteTime: false }],
     });
   });
