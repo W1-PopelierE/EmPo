@@ -2011,7 +2011,7 @@ function printConventions(facts: ConventionsFacts): void {
     return;
   }
   console.log(
-    `  ${facts.path}  ${facts.entries} ${facts.unit}. Read them before flagging anything.`,
+    `  ${facts.path}  ${facts.unit === "entries" ? plural(facts.entries, "entry", "entries") : plural(facts.entries, "rule file")}. Read them before flagging anything.`,
   );
 }
 
