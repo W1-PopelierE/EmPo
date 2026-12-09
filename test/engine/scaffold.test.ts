@@ -408,9 +408,9 @@ describe("the seeded conventions.md", () => {
     // falls back to the local diff, which is all this needs: the brief still reports the register.
     const brief = JSON.parse(
       capture(() => reviewCommand(target, SESSION_ID, { json: true, workflow: false })),
-    ) as { conventions: { path: string; entries: number } };
+    ) as { conventions: { path: string; entries: number; unit: string } };
 
-    expect(brief.conventions).toEqual({ path: CONVENTIONS_PATH, entries: 0 });
+    expect(brief.conventions).toEqual({ path: CONVENTIONS_PATH, entries: 0, unit: "entries" });
   });
 
   test("still explains what an entry looks like", () => {

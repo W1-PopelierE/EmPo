@@ -229,7 +229,8 @@ own reading land on the same line more often than not. An automated reviewer's "
 no more weight than your own hunch until a check confirms it, and every source funnels through the
 same gate.
 
-**Check the register first.** Read `.empo/conventions.md` and drop any suspect it already explains.
+**Check the register first.** Read the false-positive register the brief names and drop any
+suspect it already explains.
 
 **Then walk the spine's traps.** A trap is a second register of the opposite kind, and merging the
 two loses both: the conventions register says what not to flag, so it removes suspects; a trap says
@@ -308,9 +309,13 @@ statement of fact with a citation behind it.
 
 Codebases have conventions that make correct code look broken from a diff: a framework that writes
 through property setters, so a narrow allow-list proves nothing about what is writable; a base
-class that supplies a scope the model does not show. `.empo/conventions.md` is the register of
-those traps. Read it before flagging anything, and append every confirmed false positive as one
-entry: the shape of the mistake, and the rule that makes it a non-issue.
+class that supplies a scope the model does not show. The register of those traps is the one the
+brief names under *false-positive register*: `.empo/conventions.md` unless the config's
+`conventions` names another, such as a directory of rule files. Read it before flagging anything,
+and append every confirmed false positive as one entry: the shape of the mistake, and the rule that
+makes it a non-issue. Where the register is a directory, the entry goes in the rule file whose
+`paths` cover that code, never in one under its `boost/` folder, which Laravel Boost regenerates
+and so drops what you add; where no other rule file covers the code, start a new one.
 
 ```
 - Models under apps/api/app/Models write through property setters, so a narrow fillable
