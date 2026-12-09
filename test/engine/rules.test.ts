@@ -537,6 +537,46 @@ describe("the edges of what the export may touch", () => {
     expect(read(dirname(repo), "precious.md")).toBe("precious\n");
   });
 
+  test("refuses a rules directory that is not there yet under a symlink out of the repository", () => {
+    const repo = pricingRepo(temps);
+    const outside = join(dirname(repo), "elsewhere");
+    mkdirSync(outside, { recursive: true });
+    symlinkSync(outside, join(repo, ".ai"));
+
+    expectConfigError(() => sync(repo));
+
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  test("escapes a quote in a path, skips a flow whose key holds a NUL, and leaves no temp file", () => {
+    const repo = bareRepo(temps, { rules: RULES_DIR });
+    write(repo, 'app/say"hi.php', "<?php\n");
+    writeFlows(repo, {
+      quoted: { label: "Quoted", paths: ['app/say"hi.php'] },
+      "bad\0key": { label: "Bad", paths: [SALE_FILE] },
+    });
+
+    const result = synced(repo);
+
+    expect(result.skippedFlows).toEqual(["bad\0key"]);
+    expect(read(repo, `${RULES_DIR}/journey-quoted.md`)).toContain('  - "app/say\\"hi.php"\n');
+    expect(readdirSync(join(repo, RULES_DIR))).toEqual(["journey-quoted.md"]);
+  });
+
+  test("leaves one rule, with the new content, when a flow key changes only in case", () => {
+    const repo = bareRepo(temps, { rules: RULES_DIR });
+    write(repo, `${RULES_DIR}/journey-checkout.md`, "stale\n");
+    writeFlows(repo, { Checkout: { label: "Checkout", paths: [SALE_FILE] } });
+
+    synced(repo);
+
+    // One entry on a disk that folds case and on one that does not, whichever spelling it kept.
+    expect(readdirSync(join(repo, RULES_DIR)).map((name) => name.toLowerCase())).toEqual([
+      "journey-checkout.md",
+    ]);
+    expect(read(repo, `${RULES_DIR}/journey-Checkout.md`)).toContain("# Journey: Checkout");
+  });
+
   test("keeps one of two flows whose keys differ only in case, reports the other, and settles", () => {
     const repo = bareRepo(temps, { rules: RULES_DIR });
     writeFlows(repo, {

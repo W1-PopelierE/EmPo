@@ -5,11 +5,12 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { extname, isAbsolute, join, posix, relative, resolve } from "node:path";
+import { dirname, extname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import picomatch from "picomatch";
 import { configError } from "../errors";
 import { type EmpoConfig, normalizeRepoPath } from "../schema/config.schema";
@@ -93,7 +94,8 @@ export function renderRules(repoRoot: string, config: EmpoConfig, dir: string): 
 }
 
 function frontMatter(paths: string[]): string {
-  return `---\npaths:\n${paths.map((path) => `  - "${path}"\n`).join("")}---\n`;
+  // A JSON string is a YAML double-quoted scalar, so a quote or a backslash in a path is escaped.
+  return `---\npaths:\n${paths.map((path) => `  - ${JSON.stringify(path)}\n`).join("")}---\n`;
 }
 
 function sortedUnique(values: string[]): string[] {
@@ -217,8 +219,8 @@ function renderChain(repoRoot: string, dir: string, spine: SpineFile, out: Rende
 function renderJourneys(repoRoot: string, flows: FlowDefinitions, out: RenderedRules): void {
   for (const [key, flow] of Object.entries(flows)) {
     // The key becomes a filename, so one that spells a path is skipped, not followed, and so is
-    // one that differs from an earlier key only in case.
-    if (/[\\/]/.test(key) || key.startsWith(".") || taken(out.files, `journey-${key}.md`)) {
+    // one no filename can hold (a NUL), and one that differs from an earlier key only in case.
+    if (/[\\/\0]/.test(key) || key.startsWith(".") || taken(out.files, `journey-${key}.md`)) {
       out.skippedFlows.push(key);
       continue;
     }
@@ -256,17 +258,23 @@ export function syncRules(repoRoot: string, config: EmpoConfig): RulesResult | n
   // This function deletes files, so the directory is held inside the repository before anything
   // is read from it. Resolved and compared, not pattern matched, as engine/citations.ts does.
   const absolute = resolve(repoRoot, dir);
-  const outside = (root: string, path: string): boolean => {
+  const escapes = (root: string, path: string): boolean => {
     const rel = relative(root, path);
-    return rel === "" || rel === ".." || rel.startsWith("../") || isAbsolute(rel);
+    return rel === ".." || rel.startsWith("../") || isAbsolute(rel);
   };
+  const outside = (root: string, path: string): boolean =>
+    relative(root, path) === "" || escapes(root, path);
   // Twice: as written, and as the disk resolves it, because a `.ai/rules` that is a symlink is
-  // inside the repository by its name and anywhere at all by where it leads.
+  // inside the repository by its name and anywhere at all by where it leads. Where the directory
+  // is not there yet, the nearest ancestor that is stands in for it: creating `.ai/rules` under
+  // an `.ai` that is a symlink would follow it just the same.
+  let existing = absolute;
+  while (!existsSync(existing) && dirname(existing) !== existing) existing = dirname(existing);
+  const realRoot = realpathSync(resolve(repoRoot));
   if (
     outside(resolve(repoRoot), absolute) ||
-    (existsSync(absolute) &&
-      (!statSync(absolute).isDirectory() ||
-        outside(realpathSync(resolve(repoRoot)), realpathSync(absolute))))
+    !statSync(existing).isDirectory() ||
+    (existing === absolute ? outside : escapes)(realRoot, realpathSync(existing))
   ) {
     throw configError(`The rules directory ${dir} is not a directory inside the repository`, [
       'Set "rules" in the EmPo config to a repo-relative directory such as ".ai/rules".',
@@ -309,11 +317,25 @@ export function syncRules(repoRoot: string, config: EmpoConfig): RulesResult | n
       continue;
     }
     if (found === "file" && readFileSync(target, "utf8") === content) continue;
-    writeFileSync(target, content, "utf8");
+    // Written beside the target and renamed over it, so an agent reading the rule mid-export sees
+    // the old file or the new one, never a truncated one. `wx` refuses a temp name already there.
+    const temp = join(absolute, `.empo-rules-${process.pid}-${Date.now()}`);
+    try {
+      writeFileSync(temp, content, { encoding: "utf8", flag: "wx" });
+      renameSync(temp, target);
+    } finally {
+      rmSync(temp, { force: true });
+    }
     result.written.push(name);
   }
-  for (const name of readdirSync(absolute).sort(compareStrings)) {
-    if (!OWNED.test(name) || taken(files, name)) continue;
+  const present = readdirSync(absolute).sort(compareStrings);
+  for (const name of present) {
+    if (!OWNED.test(name) || files.has(name)) continue;
+    // A name that matches a generated one in all but case is that same file on a disk that folds
+    // case, and a stale file of its own on one that does not: there, both spellings are listed.
+    const folded = name.toLowerCase();
+    const generated = [...files.keys()].find((file) => file.toLowerCase() === folded);
+    if (generated !== undefined && !present.includes(generated)) continue;
     if (kind(join(absolute, name)) !== "file") continue;
     rmSync(join(absolute, name));
     result.removed.push(name);
