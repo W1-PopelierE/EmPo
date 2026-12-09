@@ -734,6 +734,7 @@ describe("applyProposal", () => {
           guarded: ["apps/api/app/Libraries/Price/**"],
           assertionTerms: ["assertSame("],
           assertionPaths: ["apps/api/tests/Feature/OrderTest.php"],
+          scope: ["apps/api/app/Http/Controllers"],
         },
       ],
     });
@@ -742,8 +743,10 @@ describe("applyProposal", () => {
 
     const written = JSON.parse(readFileSync(join(repo, ".empo/spines/orders.json"), "utf8")) as {
       assertionPaths: string[];
+      scope: string[];
     };
     expect(written.assertionPaths).toEqual(["apps/api/tests/Feature/OrderTest.php"]);
+    expect(written.scope).toEqual(["apps/api/app/Http/Controllers"]);
   });
 
   test("creates the spines directory when the repository has none", () => {

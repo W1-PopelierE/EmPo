@@ -74,6 +74,11 @@ export const spineFileSchema = z
     hops: z.array(spineHopSchema).default([]),
     /** Repo-relative globs `empo check` watches. */
     guarded: z.array(text).default([]),
+    /**
+     * Repo-relative paths and globs an agent should read this chain for, wider than `guarded` and
+     * never gated: it only widens the `paths` of the exported rule (engine/rules.ts).
+     */
+    scope: z.array(text).default([]),
     /** What counts as a value assertion for this spine, narrower than the pack's language default. */
     assertionTerms: z.array(text).default([]),
     /**

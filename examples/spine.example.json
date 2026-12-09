@@ -48,6 +48,8 @@
     "apps/api/app/Observers"
   ],
 
+  "scope": ["apps/api/app/Http/Controllers"],
+
   "assertionTerms": ["assertSame(", "assertEqualsWithDelta("],
 
   "invariants": [

@@ -230,6 +230,22 @@ describe("guardsPath", () => {
     expect(guardsPath(mixed, "apps/mobile/src/screens/Cart.tsx")).toBe(false);
   });
 
+  test("is not widened by `scope`, which only the rules export reads", () => {
+    const loaded = parseSpineFile(
+      {
+        version: 1,
+        name: "money",
+        guarded: ["app/Libraries/Claim/ClaimGenerator.php"],
+        scope: ["app/Libraries/Claim"],
+        assertionTerms: ["assertSame"],
+      },
+      ".empo/spines/money.json",
+    );
+
+    expect(guardsPath(loaded, "app/Libraries/Claim/ClaimGenerator.php")).toBe(true);
+    expect(guardsPath(loaded, "app/Libraries/Claim/CancelContract.php")).toBe(false);
+  });
+
   test("claims nothing when the spine guards nothing", () => {
     // The map-only spine `empo check` reports separately. An empty list is "no gate here", and the
     // one reading it must never widen to "everything", which would put every changed file on a

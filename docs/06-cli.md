@@ -483,11 +483,15 @@ every other answer here asks to be read: a floor, not a ceiling.
 
 Resolves every citation anchor in every spine against the current source and reports drift: a
 `file:line` that no longer contains its anchor text, an invariant whose referenced check moved, a
-trap whose line rotted. Both soft drift (the anchor is still in the file, on another line) and hard
+trap whose line rotted. It also checks every `scope` entry of a spine: a path must exist and a glob
+must match at least one file, and one that does not is soft drift, printed as `SOFT   scope  <path>`
+followed by `nothing on disk matches it: fix the path, or take it out of scope`. Under `--json`
+each spine report has a `scope` array of the entries that matched nothing. Both soft drift (the
+anchor is still in the file, on another line) and hard
 drift (the anchor is nowhere, the file is unreadable, the path escapes the repo) exit 1, because a
 coordinate that is quietly a few lines wrong misleads a reader as surely as one that points nowhere.
-They are printed apart because the repair differs: a soft one prints the line to set, so the fix is
-one number. This is what stops a hand-curated spine from quietly becoming fiction. Flags:
+They are printed apart because the repair differs: a slipped citation prints the line to set, so the
+fix is one number. This is what stops a hand-curated spine from quietly becoming fiction. Flags:
 `--repo <path>`, `--json`. See [08-spines](08-spines.md) for the citation format.
 
 ## `empo check`
@@ -1452,17 +1456,19 @@ already has and only adds the ones that are missing, which preserves a list some
 hand, a single `<dir>/**` in place of ten files for instance. The other is one fixed rule that
 ignores what the file held before.
 
-**EmPo uses the fixed rule.** `paths` is the spine's `guarded` plus the `file` of every hop. A path
-that is a directory becomes `<dir>/**`, a glob in `guarded` stays as written, the list is sorted and
-deduplicated, and a path that is not on disk is left out and reported.
+**EmPo uses the fixed rule.** `paths` is the spine's `scope` plus its `guarded` plus the `file` of
+every hop. A path that is a directory becomes `<dir>/**`, a glob that matches something stays as
+written, and a path or glob that names nothing on disk is left out and reported. The list is then deduplicated, an entry that already falls
+under a `<dir>/**` in the same list is dropped (`app/Libraries/Claim/**` swallows
+`app/Libraries/Claim/ClaimGenerator.php` and `app/Libraries/Claim/Sub/**`), and the rest is sorted.
+That holds with or without `scope`.
 
 The reason is that the output is then a pure function of the spine and the checkout. Nothing is
 read back from the rule file, so a path that went stale, or one a human shortened or widened there,
 cannot survive a run, and two people who run the export on the same commit get the same bytes. A
 merge of old and new has no such property: every run inherits whatever the last one left. A wider
-glob is still available, and it belongs where the chain is defined, in the spine's `guarded`. That
-has a price worth knowing: `guarded` is also what `empo check` gates on, so widening it for the rule
-widens the commit gate with it.
+glob is still available, and it belongs where the chain is defined, in the spine's `scope`. That
+costs the gate nothing: `scope` only widens this list, and `empo check` never reads it.
 
 The consequence is paid once. In a repository whose chain rules had their `paths` shortened by hand,
 the first run rewrites those lists and shows up as a diff in them. Later runs do not.
@@ -1503,6 +1509,10 @@ That is also the one thing a human has to know: **a rule written by hand must no
 Everything else is somebody else's and is never read, written or removed: `conventions-*.md`,
 `index.md`, which is Boost's, every other rule, and every subdirectory.
 
+`index.md` is listed as `wrote    index.md` and counted in the `written` total when
+`php artisan boost:index-rules` actually changed its content, so a run no longer says `0 written`
+after rewriting it.
+
 A file is written only when its content differs from what is on disk. A run that changes nothing
 touches no file, so it moves no modification time and puts nothing in `git status`.
 
@@ -1529,10 +1539,11 @@ fails, or runs past 60 seconds, are all the same case: the rule files are correc
 rules      .ai/rules
   wrote    chain-money.md
   wrote    chain-money-traps-http-controllers-checkout.md
+  wrote    index.md
   removed  chain-money-traps-services-legacy.md
   missing  money	app/Http/Controllers/RefundController.php  (not on disk)
 
-OK  6 rule files, 2 written, 1 removed, 1 left out
+OK  6 rule files, 3 written, 1 removed, 1 left out
 ```
 
 **Exit code: always 0**, whatever was left out and whatever the index did. What still fails is what
