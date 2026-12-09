@@ -46,6 +46,7 @@ import {
   resetRounds,
   roundsDir,
 } from "../engine/rounds";
+import { OWNED } from "../engine/rules";
 import { type ReviewSession, readSession, sessionDir } from "../engine/session";
 import {
   type CitationDrift,
@@ -55,13 +56,14 @@ import {
   verifySpine,
 } from "../engine/spines";
 import { configError, type EmpoError, environmentError, readJson } from "../errors";
-import type { EmpoConfig, EmpoForge } from "../schema/config.schema";
+import { type EmpoConfig, type EmpoForge, normalizeRepoPath } from "../schema/config.schema";
 import { parseFindingsFile } from "../schema/findings.schema";
 import type { HostTicket } from "../schema/host-payload.schema";
 import type { Graph, GraphNode, PermanentFailure } from "../schema/types";
 import { columnWidth, plural } from "../term";
 import { describeTouch, wantedPaths, wantedTerms } from "./check";
 import { type BlastRadius, blastRadius, FLOOR_NOT_CEILING, radiusNode } from "./query";
+import { autoRules } from "./rules";
 
 /**
  * `empo review` (docs/06-cli.md, docs/07-review-discipline.md). The one command where the
@@ -203,18 +205,28 @@ export function reviewCommand(
     return;
   }
 
+  // The rules export rides on both phases (commands/rules.ts): a review is where a spine or a flow
+  // gets edited, so it is where the Boost rules would otherwise fall behind. It reads and writes
+  // the checkout the review was started in, never the tree under review, and it is the one thing a
+  // review runs: `php artisan boost:index-rules`, in a repository that configured the export, and
+  // only when a rule file changed.
+  let ran = true;
   if (options.findings !== undefined && options.findings !== "") {
     gatePhase(repoRoot, pr, options);
-    return;
+  } else {
+    ran = briefPhase(repoRoot, pr, options);
   }
-  briefPhase(repoRoot, pr, options);
+  // Only after a phase that did its work. One that was refused, on a missing graph or a bad flag,
+  // threw before this line, and one that stopped to ask the host for a fetch reviewed nothing yet.
+  if (ran) autoRules(repoRoot);
 }
 
 // ---------------------------------------------------------------------------------------------
 // Phase 1: the brief
 // ---------------------------------------------------------------------------------------------
 
-function briefPhase(repoRoot: string, pr: string | undefined, options: ReviewOptions): void {
+/** False where it stopped to ask the host for a fetch, having printed no brief. */
+function briefPhase(repoRoot: string, pr: string | undefined, options: ReviewOptions): boolean {
   const { config } = loadConfig(repoRoot);
   const graph = readGraph(repoRoot);
   const notes: string[] = [];
@@ -234,7 +246,7 @@ function briefPhase(repoRoot: string, pr: string | undefined, options: ReviewOpt
       { id: pr, base: provisionalBase, paths, given: options },
       options.json === true,
     );
-    return;
+    return false;
   }
 
   const host = readHostPayloads(repoRoot, config, pr, options);
@@ -281,7 +293,7 @@ function briefPhase(repoRoot: string, pr: string | undefined, options: ReviewOpt
       { id, key: wanted, base: provisionalBase, paths, given: options },
       options.json === true,
     );
-    return;
+    return false;
   }
   // The PR's own base is the right one unless the human pinned another. Stacked PRs are why this
   // is explicit everywhere downstream rather than assumed to be the default branch.
@@ -426,7 +438,7 @@ function briefPhase(repoRoot: string, pr: string | undefined, options: ReviewOpt
         2,
       ),
     );
-    return;
+    return true;
   }
 
   printBrief(repoRoot, graph, {
@@ -453,6 +465,7 @@ function briefPhase(repoRoot: string, pr: string | undefined, options: ReviewOpt
     console.log("");
     console.log(reviewWorkflow());
   }
+  return true;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1991,9 +2004,16 @@ export function conventionsFacts(repoRoot: string, config: EmpoConfig): Conventi
   if (statSync(path).isDirectory()) {
     // A directory of Laravel Boost rules: project rule files at any depth, minus the index and the
     // Boost-managed `boost/` folder. Counted as files, because a rule's bullets are mostly ordinary
-    // guidance and counting them would report guidance as settled false positives.
+    // guidance and counting them would report guidance as settled false positives. Where the
+    // rules export writes into this same directory, its files are out too: a false positive never
+    // goes in one, because `empo rules` regenerates them.
+    const exported = config.rules === normalizeRepoPath(register);
     const files = readdirSync(path, { recursive: true, encoding: "utf8" }).filter(
-      (name) => name.endsWith(".md") && name !== "index.md" && !/^boost[\\/]/.test(name),
+      (name) =>
+        name.endsWith(".md") &&
+        name !== "index.md" &&
+        !/^boost[\\/]/.test(name) &&
+        !(exported && OWNED.test(name)),
     );
     return { path: register, entries: files.length, unit: "rule files" };
   }

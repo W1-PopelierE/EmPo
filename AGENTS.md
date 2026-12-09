@@ -14,10 +14,10 @@ Roots, each indexed by one language pack:
 
 - `.` (typescript)
 
-Curated knowledge lives in `.empo/`: `flows.json` holds the end-user journeys, `spines/` holds
-the critical chains and their invariants, and `conventions.md` is the false-positive register a
-review reads before it flags anything. All three are human-owned. Propose changes to them as a
-diff for a human to approve, never as a fait accompli.
+Curated knowledge: `.empo/flows.json` holds the end-user journeys, `.empo/spines` holds
+the critical chains and their invariants, and `.empo/conventions.md` is the false-positive
+register a review reads before it flags anything. All three are human-owned. Propose changes
+to them as a diff for a human to approve, never as a fait accompli.
 
 ### Adapters
 
@@ -38,6 +38,7 @@ nobody wrote reports agreement with itself.
 | `empo check` | Commit gate: a guarded file changed with no value-asserting test. |
 | `empo verify` | Resolve every spine citation against source and report drift. |
 | `empo doctor` | Health: staleness, config validity, unmapped directories, adapters. |
+| `empo rules` | Write the spines and flows as Laravel Boost rules, where configured. |
 | `empo update` | Regenerate this section. |
 | `empo init --proposal <path>` | Gate a proposed flow and spine map; `--apply` writes it. |
 | `empo pack test <name>` | Run a language pack against its fixtures, after editing it. |

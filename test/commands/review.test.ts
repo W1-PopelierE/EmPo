@@ -3817,4 +3817,108 @@ describe("the false-positive register", () => {
       unit: "rule files",
     });
   });
+
+  test("leaves out the files the rules export writes into the same directory", () => {
+    mkdirSync(join(dir, ".ai/rules"), { recursive: true });
+    for (const name of ["chain-pricing.md", "journey-checkout.md", "conventions-money.md"]) {
+      writeFileSync(join(dir, ".ai/rules", name), "# A rule\n");
+    }
+    const both = parseConfig(
+      {
+        version: 1,
+        packs: { php: { version: "^1" } },
+        roots: [{ path: ".", lang: "php" }],
+        conventions: ".ai/rules/",
+        rules: ".ai/rules",
+      },
+      "a test config",
+    );
+
+    expect(conventionsFacts(dir, both).entries).toBe(1);
+    // Without the export they are somebody's hand-written rules, and they count.
+    expect(conventionsFacts(dir, config(".ai/rules")).entries).toBe(3);
+  });
+});
+
+/**
+ * The rules export rides on a review (src/commands/rules.ts). It is off in the fixture, as it is in
+ * every repository that did not ask for it, so each spec that wants it turns it on.
+ */
+describe("the rules export after a review", () => {
+  const RULE = ".ai/rules/chain-pricing.md";
+
+  function configureRules(dir: string): void {
+    const path = join(dir, ".empo/config.json");
+    const config = JSON.parse(readFileSync(path, "utf8"));
+    writeFileSync(path, `${JSON.stringify({ ...config, rules: ".ai/rules" }, null, 2)}\n`);
+  }
+
+  test("writes nothing and says nothing where the export is not configured", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    capture(() => reviewCommand(repo, undefined, { workflow: false }));
+
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  test("writes the rules after the brief, on stderr, leaving --json stdout parseable", () => {
+    configureRules(repo);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const printed = capture(() => reviewCommand(repo, undefined, { workflow: false, json: true }));
+
+    expect(JSON.parse(printed).id).toBe("local");
+    expect(readFileSync(join(repo, RULE), "utf8")).toContain("# The pricing chain\n");
+    expect(error.mock.calls.flat().join("\n")).toContain("rules      .ai/rules: ");
+  });
+
+  test("writes the rules after the --findings gate too", () => {
+    capture(() => reviewCommand(repo, undefined, { workflow: false }));
+    writeFileSync(findingsPathOf(repo), `${JSON.stringify({ findings: [] })}\n`);
+    configureRules(repo);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    capture(() => reviewCommand(repo, undefined, { findings: findingsPathOf(repo) }));
+
+    expect(readFileSync(join(repo, RULE), "utf8")).toContain("# The pricing chain\n");
+    expect(error.mock.calls.flat().join("\n")).toContain("rules      .ai/rules: ");
+  });
+
+  test("lets a gate finish where the config no longer loads", () => {
+    capture(() => reviewCommand(repo, undefined, { workflow: false }));
+    writeFileSync(findingsPathOf(repo), `${JSON.stringify({ findings: [] })}\n`);
+    writeFileSync(join(repo, ".empo/config.json"), "{}\n");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    capture(() => reviewCommand(repo, undefined, { findings: findingsPathOf(repo) }));
+
+    expect(error.mock.calls.flat().join("\n")).toContain("WARNING  the rules export failed: ");
+  });
+
+  test("does not run where the review stopped to ask the host for a fetch", () => {
+    configureAdapters(repo, { forge: { kind: "mcp", host: "bitbucket" } });
+    configureRules(repo);
+
+    capture(() => reviewCommand(repo, "7", { workflow: false }));
+
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
+  });
+
+  test("does not run for --rounds, which changes nothing", () => {
+    configureRules(repo);
+
+    capture(() => reviewCommand(repo, undefined, { rounds: true }));
+
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
+  });
+
+  test("does not run after a review that was refused before it began", () => {
+    configureRules(repo);
+    rmSync(join(repo, ".empo/generated"), { recursive: true, force: true });
+
+    expectEmpoError(2, () => reviewCommand(repo, undefined, { workflow: false }));
+
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
+  });
 });

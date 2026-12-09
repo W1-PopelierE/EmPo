@@ -19,6 +19,7 @@ import { initCommand } from "./commands/init";
 import { packTestCommand } from "./commands/pack";
 import { queryCommand } from "./commands/query";
 import { reviewCommand } from "./commands/review";
+import { rulesCommand } from "./commands/rules";
 import { updateCommand } from "./commands/update";
 import { upgradeCommand } from "./commands/upgrade";
 import { verifyCommand } from "./commands/verify";
@@ -167,6 +168,14 @@ export function buildProgram(): Command {
     .option("--json", "machine-readable output", false)
     .action((options: { repo: string; json: boolean }) => {
       verifyCommand(options.repo, { json: options.json });
+    });
+
+  program
+    .command("rules")
+    .description("Write the spines and flows as Laravel Boost project rules, then reindex them")
+    .option("--repo <path>", "repository root", process.cwd())
+    .action((options: { repo: string }) => {
+      rulesCommand(options.repo);
     });
 
   program

@@ -274,6 +274,31 @@ files the index lists for the files a change touches, and puts a settled false p
 file whose `paths` cover that code. Every coding agent that reads a repository's Boost rules reads
 the same register, so a team keeps it in one place.
 
+### `rules` (optional)
+
+The directory `empo rules` writes the spines and flows to as Laravel Boost project rules, such as
+`.ai/rules` ([06-cli](06-cli.md)). `.empo/` stays the only source. The rule files are a rendering of
+it, regenerated and never edited, so the copy every coding agent reads cannot fall behind the spine
+it was made from.
+
+The export is opt-in, and this key is the only thing that turns it on. Where it is absent,
+`empo verify` and `empo review` write nothing and say nothing about it, and the repository needs no
+Laravel, no PHP and no Boost. Only `empo rules` typed by hand mentions it, to say it is not
+configured, and it exits 0.
+
+A `conventions` that is a directory does not stand in for it, though the two usually name the same
+place. The export deletes every `chain-*.md` and `journey-*.md` it did not generate, and a repository
+that moved its register among its Boost rules did not ask for that. So a team that wants both writes
+both keys.
+
+`empo init` never writes this key. Where `rules` is absent and the repository has an
+`.ai/rules` directory, or a `composer.json` that names `laravel/boost`, it prints the line to add by
+hand and leaves the config as it is.
+
+The path is relative to the repository root like every other path here. A directory that resolves
+outside the repository, or to the root itself, is refused as a config error before anything is read
+or deleted, because this is a directory the export deletes files from.
+
 ### `adapters` (optional)
 
 Two adapters, each pluggable. Absent adapters degrade gracefully: no `forge` means `empo review`

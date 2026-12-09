@@ -49,6 +49,13 @@ review ends.
 
 Both hold regardless of language, forge and tracker.
 
+Both bind you and every check you dispatch, without exception. `empo review` itself makes one, and
+only where the repository configured the rules export (`rules` in its EmPo config): it ends the
+brief and the gate by rewriting the `chain-*.md` and `journey-*.md` rule files in the checkout the
+review was started in, never in the worktree, and when one changed it runs that checkout's
+`php artisan boost:index-rules`. So in such a repository those files, and Boost's `index.md`, can
+differ after a review.
+
 ## The pipeline
 
 ```
@@ -314,8 +321,9 @@ brief names under *false-positive register*: `.empo/conventions.md` unless the c
 `conventions` names another, such as a directory of rule files. Read it before flagging anything,
 and append every confirmed false positive as one entry: the shape of the mistake, and the rule that
 makes it a non-issue. Where the register is a directory, the entry goes in the rule file whose
-`paths` cover that code, never in one under its `boost/` folder, which Laravel Boost regenerates
-and so drops what you add; where no other rule file covers the code, start a new one.
+`paths` cover that code, never in one under its `boost/` folder, which Laravel Boost regenerates,
+and never in a `chain-*.md` or `journey-*.md`, which `empo rules` regenerates from the spines and
+flows: both drop what you add. Where no other rule file covers the code, start a new one.
 
 ```
 - Models under apps/api/app/Models write through property setters, so a narrow fillable

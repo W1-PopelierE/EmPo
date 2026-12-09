@@ -86,6 +86,7 @@ export function renderAgentsBlock(config: EmpoConfig): string {
     "| `empo check` | Commit gate: a guarded file changed with no value-asserting test. |",
     "| `empo verify` | Resolve every spine citation against source and report drift. |",
     "| `empo doctor` | Health: staleness, config validity, unmapped directories, adapters. |",
+    "| `empo rules` | Write the spines and flows as Laravel Boost rules, where configured. |",
     "| `empo update` | Regenerate this section. |",
     "| `empo init --proposal <path>` | Gate a proposed flow and spine map; `--apply` writes it. |",
     "| `empo pack test <name>` | Run a language pack against its fixtures, after editing it. |",

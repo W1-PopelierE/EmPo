@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { parseDiff } from "../../src/engine/diff";
-import { diffAgainstBase, isAncestor, reviewedTree, runShell } from "../../src/engine/git";
+import { diffAgainstBase, isAncestor, reviewedTree, run, runShell } from "../../src/engine/git";
 
 /**
  * These run a real shell rather than a stub, because the whole contract is about what a shell does
@@ -19,6 +19,25 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(cwd, { recursive: true, force: true });
+});
+
+describe("run", () => {
+  test("gives up on a command that outlives its timeout", () => {
+    const started = Date.now();
+
+    const result = run(cwd, process.execPath, ["-e", "setTimeout(() => {}, 30000)"], 200);
+
+    expect(result.ok).toBe(false);
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  test("lets a command finish where no timeout is given", () => {
+    expect(run(cwd, process.execPath, ["-e", "console.log(1)"])).toEqual({
+      ok: true,
+      stdout: "1",
+      stderr: "",
+    });
+  });
 });
 
 describe("runShell", () => {

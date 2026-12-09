@@ -2,6 +2,7 @@ import { loadConfig } from "../engine/config";
 import { type CitationDrift, loadSpines, type SpineReport, verifySpines } from "../engine/spines";
 import { gateFailure } from "../errors";
 import { plural } from "../term";
+import { autoRules } from "./rules";
 
 /**
  * `empo verify`: resolve every citation anchor in every spine against current source and report
@@ -30,6 +31,10 @@ export function verifyCommand(repoRoot: string, options: VerifyOptions = {}): vo
   } else {
     print(config.spines, reports, soft, hard);
   }
+
+  // After the report and before the gate: a spine somebody just repaired is exported on the run
+  // that proves the repair, and a citation still drifting hard is simply left out of the rules.
+  autoRules(repoRoot, config);
 
   if (soft + hard === 0) return;
 

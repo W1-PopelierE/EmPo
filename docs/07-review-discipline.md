@@ -29,6 +29,19 @@ reach the author.
 
 All three are enforced regardless of language or forge.
 
+**One exception to the first two, and only in a repository that turned it on.** Where the rules
+export is configured (`rules` in [03-config-schema](03-config-schema.md)), `empo review` ends its
+brief phase and its gate phase by regenerating the Boost rule files, as `empo rules` does
+([06-cli](06-cli.md)). It writes them in the checkout the review was started in, never in the
+review's worktree. Only when a rule file was written or removed does it then run one command, that
+checkout's own `php artisan boost:index-rules`. For a pull request, nothing from the branch under
+review is executed and nothing is written to its tree. For a review of the local working diff there
+is no worktree: the checkout is the tree under review, so the rule files are written there and the
+`artisan` that runs is that working tree's. Either way the reviewer's checkout is no longer
+guaranteed byte for byte as it was: `chain-*.md` and `journey-*.md` in the rules directory, and
+Boost's `index.md`, can change. With the export off, which is the default, none of this happens and
+the invariants hold as written.
+
 ## The pipeline
 
 ```text
@@ -232,7 +245,8 @@ through property setters so a narrow allow-list is irrelevant; a base class that
 the model does not show). Each confirmed false positive is appended, with the rule that makes it a
 non-issue, to the register the config's `conventions` names (`.empo/conventions.md` by default).
 Where that is a directory of Boost rules such as `.ai/rules`, it goes in the rule file for the code
-it is about, never one under the Boost-managed `boost/` folder (docs/03-config-schema.md). The
+it is about, never one under the Boost-managed `boost/` folder and never a `chain-*.md` or
+`journey-*.md`, which `empo rules` regenerates (docs/03-config-schema.md). The
 register starts empty and grows per review, which is what
 makes EmPo better the longer a team uses it. Before flagging, check the register.
 

@@ -30,6 +30,7 @@ tool, and adding the call quietly later would be the way that happens.
 | `empo update` | Regenerate the host wiring, `AGENTS.md`, `.claude/` and `.codex/`, from this config | no | no |
 | `empo upgrade` | Replace this standalone binary with the latest GitHub Release | no | **yes**, and it is the only one |
 | `empo doctor` | Health: staleness, config validity, unmapped dirs, bridge match rates, unclaimed files, wired hooks that do not run, `commit` vs git | no | no |
+| `empo rules` | Write the spines and flows as Laravel Boost project rules, then reindex them. Off unless configured | no | no |
 | `empo hook <event>` | Answer one host hook: payload on stdin, JSON on stdout, silence when all is well | no | no |
 | `empo pack test <name>` | Run a language pack against its fixtures | no | no |
 
@@ -808,6 +809,10 @@ sends the author to whatever now sits on that line.
 It never executes the target project's tests or static analysis (CI does that); coverage judgement
 is a reading task.
 
+In a repository that configured the rules export, both phases end by running it, which is the one
+thing a review writes outside `.empo/reviews/` and the one thing it can execute. `empo rules` below
+says exactly what and when.
+
 ### An `mcp` forge adds a phase in front of the brief
 
 EmPo holds no token and makes no network call, so on a Bitbucket or GitLab repository it cannot fetch
@@ -1323,6 +1328,248 @@ human told the graph is current while the hook is told it is not is worse than e
 Under `--json` nothing but the document reaches stdout, and a config error is still exit 2 with its
 message on stderr, so the document stays parseable.
 
+## `empo rules`
+
+Writes what the spines and flows know as Laravel Boost project rules, into the directory the
+config's `rules` names ([03-config-schema](03-config-schema.md)), then lets Boost rewrite its index.
+A team with Boost keeps its rules in `.ai/rules` because every coding agent reads them there, and a
+copy of a spine made by hand in that directory is behind the first time a review or a session edits
+the spine. So the copy is generated: `.empo/` stays the only source and a rule file is a rendering
+of it. Flag: `--repo <path>`.
+
+**It is off unless configured.** With no `rules` in the config it prints
+`rules      not configured, nothing written`, names the key to set, and exits 0.
+
+### What it writes
+
+Three kinds of file, all directly in the rules directory:
+
+| File | One per | Holds |
+|------|---------|-------|
+| `chain-<name>.md` | spine | the principle, the hops, the invariants, and where the traps are |
+| `chain-<name>-traps-<slug>.md` | folder holding at least one of that spine's traps | the traps in that folder |
+| `journey-<key>.md` | flow in `flows.json` | the paths the journey runs through |
+
+Every file opens with front matter in one shape, which is what Boost builds its index from:
+
+```text
+---
+paths:
+  - "<glob>"
+---
+```
+
+**Nothing in a rule is written by the export itself beyond the fixed sentences below.** Every
+statement is copied out of the JSON as it stands there. What is derived is the counts, the slugs and
+the `paths`.
+
+**The chain rule, `chain-<name>.md`:**
+
+```text
+---
+paths: ...
+---
+
+# The <name> chain
+
+<principle>
+
+A change to one of these files can move what the chain carries several hops away. One that breaks an invariant below is a defect, even when the line that enforces it is not in the diff.
+
+## Hops
+
+<n>. **<title>**: `<entry>` in `<file>`. <note>
+
+## Invariants
+
+- <statement> Checked in `<citation.file>`, at `<citation.anchor>`.
+
+## Traps
+
+<count> traps, each in the rule for the folder it is in, read with the files it names:
+
+- `<folder>`: `<rules directory>/chain-<name>-traps-<slug>.md` (<count>)
+```
+
+A blank line separates two hops, and two invariants. The lines of the trap list have none between
+them and are sorted by folder. Every anchor is printed trimmed, since a spine keeps it with the
+indentation of the source line. The optional fields of a spine drop out without leaving a hole: no
+`principle` and that paragraph is absent, a hop with no `entry` reads `` `<file>` `` alone, a hop
+with no `note` ends at the period, and an invariant with no citation is its statement and nothing
+more. The count in the trap sentence is of the traps that made it into the rules, which is not
+always every trap in the spine (see "What is left out" below).
+
+**The traps rule, `chain-<name>-traps-<slug>.md`:**
+
+```text
+---
+paths:
+  - "<each file a trap in this folder names, sorted, deduplicated>"
+---
+
+# Traps on the <name> chain: `<folder>`
+
+Places in these files where a change that looks right breaks the <name> chain. Check whether the change walks into one; each names the code it is at.
+
+- **`<file>`**, at `<anchor>`: <what>
+```
+
+`<folder>` is the directory of the trap's `file`. The traps stand in the order the spine has them,
+with a blank line between two. `<slug>` is the folder with a leading `app/` dropped, lowercased, and
+every `/` turned into `-`: `app/Http/Controllers/Checkout` becomes `http-controllers-checkout`, and
+`resources/views/checkout` becomes `resources-views-checkout`. A trap in the repository root
+gets the slug `root`, and one directly in `app/` gets `app`. Two folders that spell one slug
+(`app/Jobs` and `jobs`) cannot both have the file: the second one's traps are left out and reported
+as `dropped`.
+
+**The journey rule, `journey-<key>.md`:**
+
+```text
+---
+paths:
+  - "<path, or <path>/** for a subtree>"
+---
+
+# Journey: <label>
+
+What a member, visitor or staff member does here runs through these files. A rule of this journey, such as who may do it, what is paid or what is shown, has to hold on every one of them, and on the other journeys that reach the same records.
+
+- `<path as flows.json has it>`
+```
+
+The paths are sorted in the front matter and in the list. A flow path is a prefix, so in the front
+matter a path that is a directory on disk becomes `<path>/**`, and a path naming a file with an
+extension stands as itself. A path that is neither, a unit of code named without its extension,
+becomes both `<path>.*` and `<path>/**`, because that is what the flow claims: `app/Models/Order`
+owns `app/Models/Order.php` and everything under `app/Models/Order/`. The list keeps every path as
+`flows.json` wrote it. A flow with no `label` is titled by its key. Flow paths are not checked
+against the disk: a journey rule lists what the flow declares.
+
+### The `paths` of the chain rule: one fixed rule, by choice
+
+There were two ways to fill the `paths` of `chain-<name>.md`. One keeps whatever paths the file
+already has and only adds the ones that are missing, which preserves a list somebody shortened by
+hand, a single `<dir>/**` in place of ten files for instance. The other is one fixed rule that
+ignores what the file held before.
+
+**EmPo uses the fixed rule.** `paths` is the spine's `guarded` plus the `file` of every hop. A path
+that is a directory becomes `<dir>/**`, a glob in `guarded` stays as written, the list is sorted and
+deduplicated, and a path that is not on disk is left out and reported.
+
+The reason is that the output is then a pure function of the spine and the checkout. Nothing is
+read back from the rule file, so a path that went stale, or one a human shortened or widened there,
+cannot survive a run, and two people who run the export on the same commit get the same bytes. A
+merge of old and new has no such property: every run inherits whatever the last one left. A wider
+glob is still available, and it belongs where the chain is defined, in the spine's `guarded`. That
+has a price worth knowing: `guarded` is also what `empo check` gates on, so widening it for the rule
+widens the commit gate with it.
+
+The consequence is paid once. In a repository whose chain rules had their `paths` shortened by hand,
+the first run rewrites those lists and shows up as a diff in them. Later runs do not.
+
+### What is left out, and reported
+
+A rule that points at code the checkout does not have sends an agent to a place that is not there.
+So three things are left out, each with a line saying so:
+
+- **A citation that does not resolve in this checkout.** A hop, an invariant's citation or a trap
+  whose file is absent, or whose anchor is nowhere in it. The resolver is the one `empo verify`
+  uses ([08-spines](08-spines.md)), so a citation is in the rules exactly when verify can find its
+  anchor: on its line, or moved elsewhere in the file. Hard drift is what is left out. A spine can
+  name code a checkout does not have, a trap recorded while reviewing a branch that is not merged
+  yet for one, and it comes back by itself on the first run after that code arrives. Printed as
+  `dropped`, tab-separated: the spine, the file, and the first 90 characters of the hop's title,
+  the invariant's statement or the trap's `what`.
+- **A literal path that is not on disk**, in the `paths` of a chain rule. For a glob the test is
+  whether the directory in front of its first wildcard exists. Printed as `missing`, with the spine
+  and the path. A hop left out for its anchor still contributes its `file` to `paths` when the file
+  exists.
+- **A flow whose key cannot be a filename**: one containing `/` or `\`, or starting with `.`, or
+  differing from an earlier key only in case, which is one file on a filesystem that folds case. The key
+  becomes `journey-<key>.md`, so a key that spells a path is skipped and not followed. Printed as
+  `skipped`.
+
+None of the three changes the exit code. The gates are `empo verify` and `empo check`, and a
+citation this command drops is one `empo verify` already fails on.
+
+### What it owns in the directory
+
+**Only `chain-*.md` and `journey-*.md`, directly in the rules directory.** Those it writes, and
+those it deletes: a file with one of the two prefixes that this run did not generate is removed, so
+a traps rule whose folder holds no trap any more, or a journey whose flow is gone, does not linger.
+That is also the one thing a human has to know: **a rule written by hand must not be named
+`chain-*.md` or `journey-*.md`**, because the next run deletes it.
+
+Everything else is somebody else's and is never read, written or removed: `conventions-*.md`,
+`index.md`, which is Boost's, every other rule, and every subdirectory.
+
+A file is written only when its content differs from what is on disk. A run that changes nothing
+touches no file, so it moves no modification time and puts nothing in `git status`.
+
+**Only a regular file is written or deleted.** A symlink or a directory sitting under one of the
+export's names is left exactly as it is and printed as `skipped`, since writing through a symlink
+writes wherever it points. A rules directory that is itself a symlink out of the repository is
+refused, like any other directory outside it.
+
+**No spines and no flows means nothing is deleted.** That is what a checkout without its `.empo/`
+looks like, and deleting every committed rule on that evidence would be wrong far more often than
+right. The command says the existing rule files were left alone, writes nothing, and skips the
+index.
+
+### The index
+
+Boost's own `php artisan boost:index-rules` writes `index.md` from the `paths` at the top of every
+rule. It does not read `.empo/` and does not look at what a rule says, which is why it cannot stand
+in for this command and why this command calls it last. When `artisan` exists in the repository
+root, `empo rules` runs that command there. No `artisan`, no `php` on the machine, or a command that
+fails, or runs past 60 seconds, are all the same case: the rule files are correct and only the index is behind. So each is a
+`WARNING` line and never an error.
+
+```text
+rules      .ai/rules
+  wrote    chain-money.md
+  wrote    chain-money-traps-http-controllers-checkout.md
+  removed  chain-money-traps-services-legacy.md
+  missing  money	app/Http/Controllers/RefundController.php  (not on disk)
+
+OK  6 rule files, 2 written, 1 removed, 1 left out
+```
+
+**Exit code: always 0**, whatever was left out and whatever the index did. What still fails is what
+fails every command: a config that does not load, and a rules directory that resolves outside the
+repository or to its root, which is refused before anything is read or deleted.
+
+### `empo verify` and `empo review` run it afterwards
+
+A spine or `flows.json` gets edited during a review and after a failed `empo verify`, so those are
+the two commands that would otherwise leave the rules behind. Both run the export when their own
+work is done:
+
+- `empo verify`, after its report and before its exit code is decided. So it runs on a drifting
+  spine too, and the citations in hard drift are simply left out of the rules.
+- `empo review`, at the end of the brief phase and at the end of the `--findings` gate phase.
+  `--rounds` and `--reset` do not run it, and neither does a review that was refused before it
+  began, on a missing graph or a contradictory flag, nor a run that stopped to ask the host for a
+  fetch and printed no brief yet.
+
+Neither tries to detect whether a spine or a flow changed. They run the export every time, and
+writing only what differs is what makes an unchanged run a run that touches nothing. Run this way
+the export is quieter than the command typed by hand, on purpose:
+
+- It prints nothing on stdout, which may be carrying `--json`.
+- It prints on stderr only when a rule file was written or removed: one line with the directory and
+  the counts, pointing at `empo rules` for the detail.
+- It runs the index only then. So an unchanged run executes nothing either.
+- It never changes its caller's exit code. An export that fails here is a `WARNING` on stderr.
+- Where the export is not configured it does nothing and says nothing.
+
+One consequence for a local review, where the checkout is also the tree under review: rule files
+the export rewrites are changes in that tree, so the next round's diff shows them alongside the
+author's own.
+
+For `empo review` this is an exception to "a review executes nothing and disturbs nothing", and
+[07-review-discipline](07-review-discipline.md) states it as one.
+
 ## `empo hook <event>`
 
 The host's half of the wiring in [10-distribution](10-distribution.md), and the one command here
@@ -1379,6 +1626,8 @@ Consistent across commands so they compose in CI and hooks:
 | 3 | environment error (an adapter's CLI is missing or unauthenticated, git itself could not produce the diff, `upgrade` could not reach GitHub, found no release asset for this platform, failed the checksum, or could not write the target path) |
 
 `empo review` never fails the build on its findings; a review reports, it does not gate. Only the
-mechanical gates (`check`, `verify`, `index --check`, `pack test`) return 1. `empo hook` sits outside
-this table entirely and always exits 0, for the reason its own section gives: its answer, denial
-included, is the JSON document on stdout.
+mechanical gates (`check`, `verify`, `index --check`, `pack test`) return 1. `empo rules` is not one
+of them: it returns 0 whatever it leaves out and whatever the index step does, and when `verify` or
+`review` runs it afterwards it does not change their exit code. `empo hook` sits outside this table
+entirely and always exits 0, for the reason its own section gives: its answer, denial included, is
+the JSON document on stdout.
