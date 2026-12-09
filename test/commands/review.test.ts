@@ -3817,6 +3817,27 @@ describe("the false-positive register", () => {
       unit: "rule files",
     });
   });
+
+  test("leaves out the files the rules export writes into the same directory", () => {
+    mkdirSync(join(dir, ".ai/rules"), { recursive: true });
+    for (const name of ["chain-pricing.md", "journey-checkout.md", "conventions-money.md"]) {
+      writeFileSync(join(dir, ".ai/rules", name), "# A rule\n");
+    }
+    const both = parseConfig(
+      {
+        version: 1,
+        packs: { php: { version: "^1" } },
+        roots: [{ path: ".", lang: "php" }],
+        conventions: ".ai/rules/",
+        rules: ".ai/rules",
+      },
+      "a test config",
+    );
+
+    expect(conventionsFacts(dir, both).entries).toBe(1);
+    // Without the export they are somebody's hand-written rules, and they count.
+    expect(conventionsFacts(dir, config(".ai/rules")).entries).toBe(3);
+  });
 });
 
 /**
@@ -3850,6 +3871,27 @@ describe("the rules export after a review", () => {
     expect(JSON.parse(printed).id).toBe("local");
     expect(readFileSync(join(repo, RULE), "utf8")).toContain("# The pricing chain\n");
     expect(error.mock.calls.flat().join("\n")).toContain("rules      .ai/rules: ");
+  });
+
+  test("writes the rules after the --findings gate too", () => {
+    capture(() => reviewCommand(repo, undefined, { workflow: false }));
+    writeFileSync(findingsPathOf(repo), `${JSON.stringify({ findings: [] })}\n`);
+    configureRules(repo);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    capture(() => reviewCommand(repo, undefined, { findings: findingsPathOf(repo) }));
+
+    expect(readFileSync(join(repo, RULE), "utf8")).toContain("# The pricing chain\n");
+    expect(error.mock.calls.flat().join("\n")).toContain("rules      .ai/rules: ");
+  });
+
+  test("does not run where the review stopped to ask the host for a fetch", () => {
+    configureAdapters(repo, { forge: { kind: "mcp", host: "bitbucket" } });
+    configureRules(repo);
+
+    capture(() => reviewCommand(repo, "7", { workflow: false }));
+
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
   });
 
   test("does not run for --rounds, which changes nothing", () => {

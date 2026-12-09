@@ -223,6 +223,7 @@ describe("the format", () => {
         "---",
         "paths:",
         '  - "app/Http/Controllers/CashRegister/SaleController.php"',
+        '  - "app/Libraries/Price/PriceCalculator.*"',
         '  - "app/Libraries/Price/PriceCalculator/**"',
         '  - "resources/views/kiosk/**"',
         "---",

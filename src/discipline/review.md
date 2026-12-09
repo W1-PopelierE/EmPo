@@ -49,6 +49,13 @@ review ends.
 
 Both hold regardless of language, forge and tracker.
 
+Both bind you and every check you dispatch, without exception. `empo review` itself makes one, and
+only where the repository configured the rules export (`rules` in its EmPo config): it ends the
+brief and the gate by rewriting the `chain-*.md` and `journey-*.md` rule files in the checkout the
+review was started in, never in the worktree, and when one changed it runs that checkout's
+`php artisan boost:index-rules`. So in such a repository those files, and Boost's `index.md`, can
+differ after a review.
+
 ## The pipeline
 
 ```

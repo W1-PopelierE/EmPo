@@ -35,7 +35,7 @@ import { loadSpines } from "./spines";
  */
 
 /** The only files the export writes or deletes. Everything else in the directory is somebody's. */
-const OWNED = /^(?:chain|journey)-.*\.md$/;
+export const OWNED = /^(?:chain|journey)-.*\.md$/;
 
 /**
  * `rules`, and nothing else. A `conventions` that is a directory does not stand in for it, though
@@ -222,11 +222,13 @@ function renderJourneys(repoRoot: string, flows: FlowDefinitions, out: RenderedR
       out.skippedFlows.push(key);
       continue;
     }
-    // A flow path is a prefix: a directory, or a unit of code named without its extension. Both
-    // are a subtree to a glob; only a path that names a file with an extension stands as itself.
-    const globs = flow.paths.map((declared) => {
+    // A flow path is a prefix, as engine/flows.ts matches it: a directory is its subtree, a path
+    // naming a file with an extension stands as itself, and a unit of code named without its
+    // extension is the file beside it (`Order.php`) as well as the folder (`Order/`).
+    const globs = flow.paths.flatMap((declared) => {
       const path = normalizeRepoPath(declared);
-      return isDirectory(join(repoRoot, path)) || extname(path) === "" ? `${path}/**` : path;
+      if (isDirectory(join(repoRoot, path))) return [`${path}/**`];
+      return extname(path) === "" ? [`${path}.*`, `${path}/**`] : [path];
     });
     out.files.set(
       `journey-${key}.md`,

@@ -1438,8 +1438,10 @@ What a member, visitor or staff member does here runs through these files. A rul
 ```
 
 The paths are sorted in the front matter and in the list. A flow path is a prefix, so in the front
-matter a path that is a directory on disk, or that has no file extension, becomes `<path>/**`, and
-only a path naming a file with an extension stands as itself. The list keeps every path as
+matter a path that is a directory on disk becomes `<path>/**`, and a path naming a file with an
+extension stands as itself. A path that is neither, a unit of code named without its extension,
+becomes both `<path>.*` and `<path>/**`, because that is what the flow claims: `app/Models/Order`
+owns `app/Models/Order.php` and everything under `app/Models/Order/`. The list keeps every path as
 `flows.json` wrote it. A flow with no `label` is titled by its key. Flow paths are not checked
 against the disk: a journey rule lists what the flow declares.
 
@@ -1545,9 +1547,10 @@ work is done:
 
 - `empo verify`, after its report and before its exit code is decided. So it runs on a drifting
   spine too, and the citations in hard drift are simply left out of the rules.
-- `empo review`, at the end of the brief phase and at the end of the `--findings` gate phase, a
-  gate that failed included. `--rounds` and `--reset` do not run it, and neither does a review that
-  was refused before it began, on a missing graph or a contradictory flag.
+- `empo review`, at the end of the brief phase and at the end of the `--findings` gate phase.
+  `--rounds` and `--reset` do not run it, and neither does a review that was refused before it
+  began, on a missing graph or a contradictory flag, nor a run that stopped to ask the host for a
+  fetch and printed no brief yet.
 
 Neither tries to detect whether a spine or a flow changed. They run the export every time, and
 writing only what differs is what makes an unchanged run a run that touches nothing. Run this way
