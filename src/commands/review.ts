@@ -54,7 +54,7 @@ import {
   type SpineReport,
   verifySpine,
 } from "../engine/spines";
-import { configError, type EmpoError, environmentError, readJson } from "../errors";
+import { configError, EmpoError, environmentError, readJson } from "../errors";
 import type { EmpoConfig, EmpoForge } from "../schema/config.schema";
 import { parseFindingsFile } from "../schema/findings.schema";
 import type { HostTicket } from "../schema/host-payload.schema";
@@ -62,6 +62,7 @@ import type { Graph, GraphNode, PermanentFailure } from "../schema/types";
 import { columnWidth, plural } from "../term";
 import { describeTouch, wantedPaths, wantedTerms } from "./check";
 import { type BlastRadius, blastRadius, FLOOR_NOT_CEILING, radiusNode } from "./query";
+import { autoRules } from "./rules";
 
 /**
  * `empo review` (docs/06-cli.md, docs/07-review-discipline.md). The one command where the
@@ -203,11 +204,37 @@ export function reviewCommand(
     return;
   }
 
-  if (options.findings !== undefined && options.findings !== "") {
-    gatePhase(repoRoot, pr, options);
-    return;
+  // The rules export rides on both phases (commands/rules.ts): a review is where a spine or a flow
+  // gets edited, so it is where the Boost rules would otherwise fall behind. It reads and writes
+  // the checkout the review was started in, never the tree under review, and it is the one thing a
+  // review runs: `php artisan boost:index-rules`, in a repository that configured the export, and
+  // only when a rule file changed.
+  let failed: unknown;
+  try {
+    if (options.findings !== undefined && options.findings !== "") {
+      gatePhase(repoRoot, pr, options);
+    } else {
+      briefPhase(repoRoot, pr, options);
+    }
+  } catch (error) {
+    failed = error;
   }
-  briefPhase(repoRoot, pr, options);
+  // After a phase that ran, including a gate that ran and failed (exit 1). Not after one that was
+  // refused before it began, a missing graph or a bad flag: that review did nothing to follow.
+  if (failed === undefined || (failed instanceof EmpoError && failed.exitCode === 1)) {
+    const loaded = tryLoadConfig(repoRoot);
+    if (loaded !== null) autoRules(repoRoot, loaded);
+  }
+  if (failed !== undefined) throw failed;
+}
+
+/** Null where the config does not load: the phase above already threw that error, once. */
+function tryLoadConfig(repoRoot: string): EmpoConfig | null {
+  try {
+    return loadConfig(repoRoot).config;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

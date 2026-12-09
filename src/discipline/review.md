@@ -314,8 +314,9 @@ brief names under *false-positive register*: `.empo/conventions.md` unless the c
 `conventions` names another, such as a directory of rule files. Read it before flagging anything,
 and append every confirmed false positive as one entry: the shape of the mistake, and the rule that
 makes it a non-issue. Where the register is a directory, the entry goes in the rule file whose
-`paths` cover that code, never in one under its `boost/` folder, which Laravel Boost regenerates
-and so drops what you add; where no other rule file covers the code, start a new one.
+`paths` cover that code, never in one under its `boost/` folder, which Laravel Boost regenerates,
+and never in a `chain-*.md` or `journey-*.md`, which `empo rules` regenerates from the spines and
+flows: both drop what you add. Where no other rule file covers the code, start a new one.
 
 ```
 - Models under apps/api/app/Models write through property setters, so a narrow fillable

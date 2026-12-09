@@ -397,6 +397,14 @@ afterwards. A `PROSE ONLY` invariant the change could have asserted, an `UNGUARD
 gives a test, a hop the brief printed as drifted: each of those is a spine edit the same session can
 make, and the brief is what named it.
 
+Where a repository exports its spines as Laravel Boost project rules (`rules` in
+[03-config-schema](03-config-schema.md)), the same loop reaches every agent that reads those rules
+and not only the ones that read `.empo/`. `empo rules` renders each spine as a `chain-<name>.md` and
+its traps as one rule per folder, and `empo verify` and `empo review` rerun it when their own work is
+done, so a trap added to the spine in a session is in the rules after the next of either. The export
+resolves citations with the same checker as `empo verify`, and a hop, invariant or trap in hard
+drift is left out of the rules until its anchor is found again ([06-cli](06-cli.md)).
+
 ## Generality beyond money
 
 The schema is domain-neutral. An **auth** spine's hops are guard -> policy -> scope -> query; its

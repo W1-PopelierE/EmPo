@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { forgeSlug } from "../adapters/forge/types";
@@ -11,6 +11,7 @@ import { claims, kindAxes, LIST_FRAMEWORK_RESOLVED, NOT_AN_ARRIVAL_REASON } from
 import { compareStrings } from "../engine/order";
 import { loadPack } from "../engine/pack-loader";
 import { applyProposal, gateProposal, type ProposalResult } from "../engine/proposal";
+import { rulesDir } from "../engine/rules";
 import { scaffold } from "../engine/scaffold";
 import { loadSpines } from "../engine/spines";
 import { configError, readJson } from "../errors";
@@ -142,6 +143,7 @@ function scaffoldPhase(repoRoot: string, options: InitOptions): void {
   printForge(config, forge, existing === null);
   printTracker(config, trackerHost, existing === null);
   printBridgeGap(config);
+  printRulesHint(repoRoot, config);
 
   console.log("");
   console.log("host");
@@ -172,6 +174,32 @@ function scaffoldPhase(repoRoot: string, options: InitOptions): void {
   indexCommand(repoRoot);
 
   printMapBrief(repoRoot, config);
+}
+
+/**
+ * The rules export is opt-in, so this only proposes it, and only where the repository shows it
+ * keeps Laravel Boost rules: an `.ai/rules` directory, or `laravel/boost` in composer.json. Nothing
+ * is written to the config either way.
+ */
+function printRulesHint(repoRoot: string, config: EmpoConfig): void {
+  if (rulesDir(config) !== null) return;
+  const dir = join(repoRoot, ".ai/rules");
+  const hasDir = existsSync(dir) && statSync(dir).isDirectory();
+  let hasBoost = false;
+  try {
+    hasBoost = readFileSync(join(repoRoot, "composer.json"), "utf8").includes('"laravel/boost"');
+  } catch {
+    // No composer.json is the common case, and not a Laravel app.
+  }
+  if (!hasDir && !hasBoost) return;
+
+  console.log("");
+  console.log("rules");
+  console.log(
+    `  not configured. This repository ${hasDir ? "has .ai/rules" : "requires laravel/boost"}, so EmPo can write its`,
+  );
+  console.log("  spines and flows there as Boost project rules. To turn that on, add this to the");
+  console.log('  config by hand, then run empo rules:  "rules": ".ai/rules"');
 }
 
 /**

@@ -164,9 +164,14 @@ export function commandExists(command: string): boolean {
  * One subprocess call, never throwing. `stdin: "ignore"` so a command that wants a password or a
  * confirmation fails instead of hanging a review that no human is watching.
  */
-export function run(cwd: string, command: string, args: string[]): CommandResult {
+export function run(
+  cwd: string,
+  command: string,
+  args: string[],
+  timeoutMs?: number,
+): CommandResult {
   try {
-    const result = execaSync(command, args, { cwd, stdin: "ignore" });
+    const result = execaSync(command, args, { cwd, stdin: "ignore", timeout: timeoutMs });
     return { ok: true, stdout: result.stdout.trim(), stderr: result.stderr.trim() };
   } catch (error) {
     const failure = error as { stdout?: string; stderr?: string; message?: string };

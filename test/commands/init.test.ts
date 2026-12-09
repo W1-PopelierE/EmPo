@@ -1589,3 +1589,67 @@ describe("a proposal the gate cannot read", () => {
     expect(snapshot(repo)).toEqual(before);
   });
 });
+
+describe("the rules export hint", () => {
+  /** The section's own heading and first line, so a stray "rules" elsewhere in the report cannot pass. */
+  const HINT = "\nrules\n  not configured. This repository ";
+
+  test("is not printed where nothing says the repository keeps Boost rules", () => {
+    const printed = capture(() => {
+      initCommand(target());
+    });
+
+    // The export is opt-in, and most repositories are not Laravel applications at all. Proposing
+    // `.ai/rules` to every one of them would be noise in the one report a new user reads in full.
+    expect(printed).not.toContain(HINT);
+  });
+
+  test("proposes the export where an .ai/rules directory exists, and turns nothing on", () => {
+    const repo = target();
+    mkdirSync(join(repo, ".ai/rules"), { recursive: true });
+
+    const printed = capture(() => {
+      initCommand(repo);
+    });
+
+    expect(printed).toContain(`${HINT}has .ai/rules, so EmPo can write its`);
+    expect(printed).toContain('"rules": ".ai/rules"');
+    // A proposal only: the config init just wrote has no `rules`, and the directory is still empty.
+    expect(configOf(repo)).not.toHaveProperty("rules");
+    expect(readdirSync(join(repo, ".ai/rules"))).toEqual([]);
+  });
+
+  test("proposes the export where composer.json requires laravel/boost", () => {
+    const repo = target();
+    writeFileSync(
+      join(repo, "composer.json"),
+      `${JSON.stringify({ "require-dev": { "laravel/boost": "^1.0" } }, null, 2)}\n`,
+    );
+
+    const printed = capture(() => {
+      initCommand(repo);
+    });
+
+    expect(printed).toContain(`${HINT}requires laravel/boost, so EmPo can write its`);
+    expect(configOf(repo)).not.toHaveProperty("rules");
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
+  });
+
+  test("is not printed once the config already names a rules directory", () => {
+    const repo = target();
+    mkdirSync(join(repo, ".ai/rules"), { recursive: true });
+    capture(() => {
+      initCommand(repo);
+    });
+    writeFileSync(
+      join(repo, CONFIG_PATH),
+      `${JSON.stringify({ ...configOf(repo), rules: ".ai/rules" }, null, 2)}\n`,
+    );
+
+    const printed = capture(() => {
+      initCommand(repo);
+    });
+
+    expect(printed).not.toContain(HINT);
+  });
+});

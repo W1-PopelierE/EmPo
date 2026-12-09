@@ -3818,3 +3818,54 @@ describe("the false-positive register", () => {
     });
   });
 });
+
+/**
+ * The rules export rides on a review (src/commands/rules.ts). It is off in the fixture, as it is in
+ * every repository that did not ask for it, so each spec that wants it turns it on.
+ */
+describe("the rules export after a review", () => {
+  const RULE = ".ai/rules/chain-pricing.md";
+
+  function configureRules(dir: string): void {
+    const path = join(dir, ".empo/config.json");
+    const config = JSON.parse(readFileSync(path, "utf8"));
+    writeFileSync(path, `${JSON.stringify({ ...config, rules: ".ai/rules" }, null, 2)}\n`);
+  }
+
+  test("writes nothing and says nothing where the export is not configured", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    capture(() => reviewCommand(repo, undefined, { workflow: false }));
+
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  test("writes the rules after the brief, on stderr, leaving --json stdout parseable", () => {
+    configureRules(repo);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const printed = capture(() => reviewCommand(repo, undefined, { workflow: false, json: true }));
+
+    expect(JSON.parse(printed).id).toBe("local");
+    expect(readFileSync(join(repo, RULE), "utf8")).toContain("# The pricing chain\n");
+    expect(error.mock.calls.flat().join("\n")).toContain("rules      .ai/rules: ");
+  });
+
+  test("does not run for --rounds, which changes nothing", () => {
+    configureRules(repo);
+
+    capture(() => reviewCommand(repo, undefined, { rounds: true }));
+
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
+  });
+
+  test("does not run after a review that was refused before it began", () => {
+    configureRules(repo);
+    rmSync(join(repo, ".empo/generated"), { recursive: true, force: true });
+
+    expectEmpoError(2, () => reviewCommand(repo, undefined, { workflow: false }));
+
+    expect(existsSync(join(repo, ".ai"))).toBe(false);
+  });
+});
