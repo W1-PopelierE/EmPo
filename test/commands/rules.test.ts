@@ -216,6 +216,21 @@ describe("the export as another command runs it", () => {
     expect(mtimes(repo)).toEqual(before);
   });
 
+  // Needs a php to run the stand-in artisan, as the real index needs one.
+  test.skipIf(spawnSync("php", ["-v"]).status !== 0)(
+    "counts index.md in its summary when the index command changed it",
+    () => {
+      const repo = pricingRepo(temps);
+      write(repo, "artisan", `<?php file_put_contents('${RULES_DIR}/index.md', "# Index\n");\n`);
+
+      const { out, err } = capture(() => autoRules(repo, loadConfig(repo).config));
+
+      expect(out).toBe("");
+      expect(err).toContain(`rules      ${RULES_DIR}: 3 rule files, 4 written, 0 removed`);
+      expect(err).not.toContain("WARNING");
+    },
+  );
+
   test("is silent and writes nothing where the export is not configured", () => {
     const repo = pricingRepo(temps, {});
 
@@ -344,6 +359,24 @@ describe("empo verify", () => {
     expect(err).toContain("3 rule files, 3 written, 0 removed, 2 left out");
     expect(rule(repo, MAIN_RULE)).not.toMatch(/Ghost|ghost/);
     expect(rule(repo, MAIN_RULE)).toContain('  - "app/Http/Controllers/CashRegister/**"\n');
+  });
+
+  test("names citations and scope paths apart when both drifted", () => {
+    const repo = pricingRepo(temps);
+    const spine = pricingSpine(repo);
+    spine.traps.push(BRANCH_ONLY_TRAP);
+    spine.scope = ["app/Libraries/Ghost"];
+    writeSpine(repo, spine);
+
+    const { out, error } = expectEmpoError(1, () => verifyCommand(repo));
+
+    expect(out).toContain("DRIFT  1 soft, 1 hard");
+    expect(error.message).toBe("1 citation and 1 scope path in 1 spine drifted");
+    expect(error.details).toEqual([
+      "1 anchor resolved nowhere: the file:line is now fiction, and every claim resting on it is suspect until a human looks.",
+      "1 scope path named nothing on disk, and the rules leave out what is not there.",
+      "Fix the spine, or fix the code the spine describes, then rerun empo verify.",
+    ]);
   });
 
   test("is not failed by a rules directory outside the repository, only warned", () => {

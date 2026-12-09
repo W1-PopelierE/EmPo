@@ -291,6 +291,16 @@ describe("verifySpine", () => {
     expect(report.citations).toEqual([]);
     expect(report).toMatchObject({ verified: 0, soft: 0, hard: 0 });
   });
+
+  test("lists the `scope` entries nothing on disk matches, and counts each as soft", () => {
+    const report = verifySpine(
+      repo,
+      loaded({ name: "money", scope: [dirname(FILE), "app/Ghost", "app/**/*.ghost"] }),
+    );
+
+    expect(report.scope).toEqual(["app/Ghost", "app/**/*.ghost"]);
+    expect(report).toMatchObject({ verified: 0, soft: 2, hard: 0 });
+  });
 });
 
 describe("drifted", () => {

@@ -11,7 +11,7 @@ import { autoRules } from "./rules";
  *
  * Soft and hard drift both fail. A coordinate that slipped five lines misleads every reader who
  * trusts it exactly as surely as one that points nowhere; what differs is the repair, which is why
- * they are printed apart and the suggested line is printed with the soft ones.
+ * they are printed apart and the suggested line is printed with a slipped citation.
  */
 
 export interface VerifyOptions {
@@ -80,9 +80,7 @@ function print(dir: string, reports: SpineReport[], soft: number, hard: number):
   for (const report of reports) {
     console.log(`${report.name}  ${report.path}`);
     if (report.citations.length === 0) {
-      console.log(
-        "  no citations: this spine states no file:line, so nothing about it is checkable",
-      );
+      console.log("  no citations: this spine states no file:line");
     }
     for (const entry of report.citations) printCitation(entry);
     for (const path of report.scope) {
