@@ -218,7 +218,7 @@ export function reviewCommand(
   }
   // Only after a phase that did its work. One that was refused, on a missing graph or a bad flag,
   // threw before this line, and one that stopped to ask the host for a fetch reviewed nothing yet.
-  if (ran) autoRules(repoRoot, loadConfig(repoRoot).config);
+  if (ran) autoRules(repoRoot);
 }
 
 // ---------------------------------------------------------------------------------------------

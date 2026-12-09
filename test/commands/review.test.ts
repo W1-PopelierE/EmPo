@@ -3885,6 +3885,17 @@ describe("the rules export after a review", () => {
     expect(error.mock.calls.flat().join("\n")).toContain("rules      .ai/rules: ");
   });
 
+  test("lets a gate finish where the config no longer loads", () => {
+    capture(() => reviewCommand(repo, undefined, { workflow: false }));
+    writeFileSync(findingsPathOf(repo), `${JSON.stringify({ findings: [] })}\n`);
+    writeFileSync(join(repo, ".empo/config.json"), "{}\n");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    capture(() => reviewCommand(repo, undefined, { findings: findingsPathOf(repo) }));
+
+    expect(error.mock.calls.flat().join("\n")).toContain("WARNING  the rules export failed: ");
+  });
+
   test("does not run where the review stopped to ask the host for a fetch", () => {
     configureAdapters(repo, { forge: { kind: "mcp", host: "bitbucket" } });
     configureRules(repo);

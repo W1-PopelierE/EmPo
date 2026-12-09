@@ -44,9 +44,10 @@ export function rulesCommand(repoRoot: string): void {
  * where nothing is configured and where nothing changed; the index is only rebuilt when a rule
  * file was written or removed, so a run that changes nothing executes nothing either.
  */
-export function autoRules(repoRoot: string, config: EmpoConfig): void {
+export function autoRules(repoRoot: string, config?: EmpoConfig): void {
   try {
-    const result = syncRules(repoRoot, config);
+    // Loaded in here where the caller has none, so a config that does not load is a warning too.
+    const result = syncRules(repoRoot, config ?? loadConfig(repoRoot).config);
     if (result === null || result.written.length + result.removed.length === 0) return;
     console.error(`rules      ${result.dir}: ${summary(result)}. empo rules prints the detail.`);
     const warning = indexRules(repoRoot);
