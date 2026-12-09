@@ -619,10 +619,6 @@ function querySkill(config: EmpoConfig): string[] {
 }
 
 /**
- * User-invoked only: a review is a deliberate act with a cost, and one that starts itself because
- * a diff was mentioned is one nobody asked for.
- */
-/**
  * How the review skill names the false-positive register the config points at: one file, or a
  * directory of Laravel Boost project rules (`conventions` set to such as `.ai/rules`), where a
  * settled false positive goes in the rule file for the code it is about.
@@ -641,6 +637,10 @@ function register(config: EmpoConfig): { read: string; append: string } {
   };
 }
 
+/**
+ * User-invoked only: a review is a deliberate act with a cost, and one that starts itself because
+ * a diff was mentioned is one nobody asked for.
+ */
 function reviewSkill(config: EmpoConfig): string[] {
   return [
     ...frontmatter(
