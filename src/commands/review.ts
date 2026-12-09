@@ -1127,7 +1127,7 @@ interface BriefView {
   ticketDeclined: boolean;
   notes: string[];
   /** The false-positive register the config names, and how many entries it holds. */
-  conventions: { path: string; entries: number };
+  conventions: ConventionsFacts;
 }
 
 function printBrief(repoRoot: string, graph: Graph, view: BriefView): void {
@@ -1982,33 +1982,37 @@ function printTests(graph: Graph, facts: FileFacts[]): void {
   }
 }
 
-export function conventionsFacts(
-  repoRoot: string,
-  config: EmpoConfig,
-): { path: string; entries: number } {
+export type ConventionsFacts = { path: string; entries: number; unit: "entries" | "rule files" };
+
+export function conventionsFacts(repoRoot: string, config: EmpoConfig): ConventionsFacts {
   const register = config.conventions;
   const path = join(repoRoot, register);
-  if (!existsSync(path)) return { path: register, entries: 0 };
-  // A directory of rules, as Laravel Boost keeps them: every rule file but the index counts.
-  const files = statSync(path).isDirectory()
-    ? readdirSync(path)
-        .filter((name) => name.endsWith(".md") && name !== "index.md")
-        .map((name) => join(path, name))
-    : [path];
-  const entries = files
-    .flatMap((file) => readFileSync(file, "utf8").split("\n"))
+  if (!existsSync(path)) return { path: register, entries: 0, unit: "entries" };
+  if (statSync(path).isDirectory()) {
+    // A directory of Laravel Boost rules: project rule files at any depth, minus the index and the
+    // Boost-managed `boost/` folder. Counted as files, because a rule's bullets are mostly ordinary
+    // guidance and counting them would report guidance as settled false positives.
+    const files = readdirSync(path, { recursive: true, encoding: "utf8" }).filter(
+      (name) => name.endsWith(".md") && name !== "index.md" && !/^boost[\\/]/.test(name),
+    );
+    return { path: register, entries: files.length, unit: "rule files" };
+  }
+  const entries = readFileSync(path, "utf8")
+    .split("\n")
     .filter((line) => line.startsWith("- ") || line.startsWith("## ")).length;
-  return { path: register, entries };
+  return { path: register, entries, unit: "entries" };
 }
 
-function printConventions(facts: { path: string; entries: number }): void {
+function printConventions(facts: ConventionsFacts): void {
   console.log("");
   console.log("false-positive register");
   if (facts.entries === 0) {
     console.log(`  ${facts.path} is empty or absent. Append each confirmed false positive to it.`);
     return;
   }
-  console.log(`  ${facts.path}  ${facts.entries} entries. Read them before flagging anything.`);
+  console.log(
+    `  ${facts.path}  ${facts.entries} ${facts.unit}. Read them before flagging anything.`,
+  );
 }
 
 // ---------------------------------------------------------------------------------------------

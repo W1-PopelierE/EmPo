@@ -631,7 +631,8 @@ function register(config: EmpoConfig): { read: string; append: string } {
   return {
     read: `the rule files \`${path}/index.md\` lists for the files this change touches`,
     append:
-      `add it to the rule file in \`${path}\` whose \`paths\` cover that code, or a new one with ` +
+      `add it to the rule file in \`${path}\` whose \`paths\` cover that code, never one under ` +
+      `\`${path}/boost/\` (Boost regenerates those and drops what you add), or a new one with ` +
       `\`paths\` in its front matter where none does, and list it in \`${path}/index.md\` ` +
       "(in a Laravel app with Boost, `php artisan boost:index-rules` writes the index)",
   };

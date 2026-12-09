@@ -3794,21 +3794,27 @@ describe("the false-positive register", () => {
     mkdirSync(join(dir, ".empo"), { recursive: true });
     writeFileSync(join(dir, ".empo/conventions.md"), "# Register\n\n## A pattern\n\n- another\n");
 
-    expect(conventionsFacts(dir, config())).toEqual({ path: ".empo/conventions.md", entries: 2 });
+    expect(conventionsFacts(dir, config())).toEqual({
+      path: ".empo/conventions.md",
+      entries: 2,
+      unit: "entries",
+    });
   });
 
-  test("counts the entries of every rule in a directory of Boost rules, not its index", () => {
-    mkdirSync(join(dir, ".ai/rules"), { recursive: true });
+  test("counts the rule files of a Boost rules directory at any depth, not its index or boost/", () => {
+    mkdirSync(join(dir, ".ai/rules/billing"), { recursive: true });
+    mkdirSync(join(dir, ".ai/rules/boost"), { recursive: true });
     writeFileSync(join(dir, ".ai/rules/index.md"), "| Applies to | Rule file |\n- not an entry\n");
+    writeFileSync(join(dir, ".ai/rules/boost/tests.md"), "## Managed\n\n- by Boost\n");
     writeFileSync(
-      join(dir, ".ai/rules/conventions-http.md"),
-      '---\npaths:\n  - "app/Http/**"\n---\n\n## A pattern\n\n- why\n',
-    );
-    writeFileSync(
-      join(dir, ".ai/rules/conventions-models.md"),
-      '---\npaths:\n  - "app/Models/**"\n---\n\n## Another\n',
+      join(dir, ".ai/rules/billing/invoices.md"),
+      '---\npaths:\n  - "app/Billing/**"\n---\n\n## General\n\n- Use service classes\n',
     );
 
-    expect(conventionsFacts(dir, config(".ai/rules"))).toEqual({ path: ".ai/rules", entries: 3 });
+    expect(conventionsFacts(dir, config(".ai/rules"))).toEqual({
+      path: ".ai/rules",
+      entries: 1,
+      unit: "rule files",
+    });
   });
 });
